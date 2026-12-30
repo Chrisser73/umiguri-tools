@@ -1,0 +1,15 @@
+#TITLE "taps"
+#ARTIST "A"
+#DESIGNER "Me"
+#DIFFICULTY 3
+#PLAYLEVEL 13+
+#SONGID "id"
+#WAVE "a.mp3"
+#WAVEOFFSET -0.25
+#JACKET "j.png"
+#REQUEST "ticks_per_beat 480"
+#BPM01: 150.5
+#00008: 01
+#00002: 4
+#00138a:14
+#0013ca:0024

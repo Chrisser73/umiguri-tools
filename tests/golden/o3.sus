@@ -1,0 +1,11 @@
+#TITLE "t"
+#DIFFICULTY 3
+#SONGID "id"
+#WAVE "a.mp3"
+#REQUEST "ticks_per_beat 480"
+#BPM01: 150.5
+#00008: 01
+#00002: 4
+#00020a:14
+#00120a:24
+#00010:14

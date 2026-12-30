@@ -45,7 +45,7 @@ namespace UmiguriTools
         public bool HasWorldsEndAttribute;
         public bool SekaiMarker;
         public string NameToken;       // easy, normal, ... taken from the file name
-        public string BodyHash;        // content without difficulty and audio line
+        public string BodyHash;        // content without the header lines this tool edits
 
         // Filled in by the analyzer.
         public int? Effective;         // difficulty after mapping
@@ -100,7 +100,7 @@ namespace UmiguriTools
             Match tm = TokenRx.Match(System.IO.Path.GetFileName(path));
             if (tm.Success) c.NameToken = tm.Value.ToLowerInvariant();
 
-            string body = Regex.Replace(text, @"(?im)^(#DIFFICULTY|#WAVE|@DIFF|@BGM)[ \t].*\r?\n?", "");
+            string body = Regex.Replace(text, @"(?im)^(#DIFFICULTY|#WAVE|#JACKET|#SONGID|@DIFF|@BGM|@JACKET|@SONGID)[ \t].*\r?\n?", "");
             using (var sha = SHA1.Create())
                 c.BodyHash = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(body)));
             return c;
@@ -172,9 +172,11 @@ namespace UmiguriTools
             return SetHeader(bytes, false, "DIFFICULTY", diff.ToString());
         }
 
-        public static byte[] SetAudio(byte[] bytes, bool ugc, string file)
+        /// <param name="field">m.audio, m.cover or m.id, the same keys that name the missing content.</param>
+        public static byte[] SetField(byte[] bytes, bool ugc, string field, string value)
         {
-            return ugc ? SetHeader(bytes, true, "BGM", file) : SetHeader(bytes, false, "WAVE", "\"" + file + "\"");
+            string key = field == "m.audio" ? (ugc ? "BGM" : "WAVE") : field == "m.cover" ? "JACKET" : "SONGID";
+            return SetHeader(bytes, ugc, key, ugc ? value : "\"" + value + "\"");
         }
     }
 }

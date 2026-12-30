@@ -42,6 +42,23 @@ namespace UmiguriTools
             File.WriteAllBytes(path, content);
         }
 
+        public void Create(string path, byte[] content)
+        {
+            if (File.Exists(path)) throw new IOException(path);
+            using (var sha = SHA1.Create()) Log("CREATE", Rel(path), BitConverter.ToString(sha.ComputeHash(content)));
+            File.WriteAllBytes(path, content);
+        }
+
+        /// <summary>Takes a file out of the song folder. The original stays in the backup.</summary>
+        public void Remove(string path)
+        {
+            Directory.CreateDirectory(dir);
+            string backup = count + ".orig";
+            File.Copy(path, Path.Combine(dir, backup));
+            Log("DELETE", Rel(path), backup);
+            File.Delete(path);
+        }
+
         public void Copy(string from, string to)
         {
             if (File.Exists(to)) { Write(to, File.ReadAllBytes(from)); return; }
@@ -84,6 +101,11 @@ namespace UmiguriTools
                 try
                 {
                     if (p[0] == "WRITE") File.Copy(Path.Combine(dir, p[2]), a, true);
+                    else if (p[0] == "DELETE")
+                    {
+                        if (File.Exists(a)) errors.Add(L.T("e.changed", a));
+                        else File.Copy(Path.Combine(dir, p[2]), a);
+                    }
                     else if (p[0] == "CREATE")
                     {
                         if (!File.Exists(a)) continue;
@@ -109,7 +131,7 @@ namespace UmiguriTools
 
     public class RunReport
     {
-        public int Mapped, Copied, Fixed, Moved, Songs;
+        public int Mapped, Copied, Fixed, Moved, Converted, Songs;
         public List<string> Errors = new List<string>();
     }
 
@@ -155,11 +177,11 @@ namespace UmiguriTools
         {
             foreach (CopyPlan f in s.FileCopies) { journal.Copy(f.From, f.To); Report.Copied++; }
             foreach (Chart c in s.ToCopy) { journal.Copy(c.Path, s.CopyTarget[c]); Report.Copied++; }
-            foreach (AudioPlan a in s.AudioFixes)
+            foreach (HeaderPlan a in s.HeaderFixes)
             {
                 string p;
                 if (!s.CopyTarget.TryGetValue(a.Chart, out p)) p = a.Chart.Path;
-                journal.Write(p, ChartText.SetAudio(File.ReadAllBytes(p), a.Chart.IsUgc, a.File));
+                journal.Write(p, ChartText.SetField(File.ReadAllBytes(p), a.Chart.IsUgc, a.Field, a.Value));
                 Report.Fixed++;
             }
             if (s.MoveTo == null) return s.Dir;
@@ -167,6 +189,41 @@ namespace UmiguriTools
             journal.MoveDir(s.Dir, to);
             Report.Moved++;
             return to;
+        }
+
+        /// <summary>All charts of a song or none. Nothing is written before every chart has been converted.</summary>
+        public void Convert(Song s)
+        {
+            Try(s, () =>
+            {
+                var made = new List<KeyValuePair<string, byte[]>>();
+                var sus = s.Direct.Where(c => !c.IsUgc).ToList();
+                foreach (Chart c in sus)
+                {
+                    string to = Path.ChangeExtension(c.Path, ".ugc");
+                    if (File.Exists(to)) throw new IOException(L.T("c.exists", Path.GetFileName(to)));
+                    // An uncertain 4 stays what it is. Whoever wants Master there maps first.
+                    int diff = c.Uncertain ? c.Diff.Value : c.Effective.Value;
+                    try { made.Add(new KeyValuePair<string, byte[]>(to, new UTF8Encoding(false).GetBytes(SusConverter.Convert(ChartText.Decode(File.ReadAllBytes(c.Path)), diff)))); }
+                    catch (SusConverter.Refused ex) { throw new IOException(c.FileName + ": " + ex.Reason); }
+                }
+                foreach (var m in made) journal.Create(m.Key, m.Value);
+                // The game would list both formats, so the SUS files move to the backup.
+                foreach (Chart c in sus) { journal.Remove(c.Path); Report.Converted++; }
+            });
+        }
+
+        /// <summary>Lets every chart in the song folder play this file, which has to lie next to them.</summary>
+        public void SwitchAudio(Song s, string file)
+        {
+            Try(s, () =>
+            {
+                string audio = Path.Combine(s.Dir, file);
+                if (!File.Exists(audio)) throw new IOException(L.T("e.missing", audio));
+                var made = s.Direct.Where(c => c.Wave != file)
+                    .Select(c => new KeyValuePair<string, byte[]>(c.Path, ChartText.SetField(File.ReadAllBytes(c.Path), c.IsUgc, "m.audio", file))).ToList();
+                foreach (var m in made) { journal.Write(m.Key, m.Value); Report.Fixed++; }
+            });
         }
 
         public void MoveToBroken(Song s)

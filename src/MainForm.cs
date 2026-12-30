@@ -13,6 +13,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Umiguri Tools")]
 [assembly: AssemblyProduct("Umiguri Tools")]
 [assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyInformationalVersion("1.0.0")]     // shown in the title bar
+[assembly: AssemblyCopyright("© 2026 Chrisser73, MIT")]
 
 namespace UmiguriTools
 {
@@ -21,7 +23,7 @@ namespace UmiguriTools
         static readonly Color Ink = Color.FromArgb(32, 38, 56), Accent = Color.FromArgb(92, 62, 188);
 
         readonly ComboBox game = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
-        readonly ComboBox language = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 100 };
+        readonly ComboBox language = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160 };
         readonly Button search = Btn(), browse = Btn(), rescan = Btn(), all = Btn(), none = Btn();
         readonly ComboBox filter = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 210 };
         readonly TextBox find = new TextBox { Width = 200 };
@@ -31,14 +33,16 @@ namespace UmiguriTools
         readonly Label summary = new Label { AutoSize = true, Margin = new Padding(12, 7, 0, 0) };
         readonly ListView list = new SongList();
         readonly TextBox details = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, BackColor = Color.White };
-        readonly Button map = Btn(), repair = Btn(), both = Btn(), toBroken = Btn(), back = Btn(), undo = Btn(), open = Btn();
+        readonly Button map = Btn(), repair = Btn(), both = Btn(), convert = Btn(), toBroken = Btn(), back = Btn(), undo = Btn(), open = Btn(), setAudio = Btn();
+        readonly ComboBox audio = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 340, Margin = new Padding(0, 4, 8, 0) };
+        readonly Label audioLabel = new Label { AutoSize = true, Margin = new Padding(0, 7, 8, 0) };
         readonly Label status = new Label { Dock = DockStyle.Fill, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };
 
         readonly TableLayoutPanel content = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5, Padding = new Padding(14) };
         readonly LoaderPanel loader = new LoaderPanel(Accent) { Dock = DockStyle.Fill, Visible = false };
 
-        static readonly string[] Filters = { "all", "map", "repair", "broken", "check", "dup", "moved" };
-        static readonly string[] Columns = { "col.song|220", "col.genre|115", "col.status|125", "BASIC|62", "ADVANCED|84", "EXPERT|68", "MASTER|72", "WORLD'S END|104", "ULTIMA|68", "col.dup|210" };
+        static readonly string[] Filters = { "all", "map", "repair", "broken", "check", "dup", "moved", "missing", "sus" };
+        static readonly string[] Columns = { "col.song|194", "col.type|78", "col.genre|136", "col.status|130", "col.missing|104", "BASIC|62", "ADVANCED|96", "EXPERT|68", "MASTER|72", "WORLD'S END|118", "ULTIMA|68", "col.dup|129" };
         readonly HashSet<Song> marked = new HashSet<Song>();
         List<Song> songs = new List<Song>();
         List<string> scanErrors = new List<string>();
@@ -56,11 +60,11 @@ namespace UmiguriTools
         {
             remember = fixedGame == null;
             if (remember) L.Use(Settings.Get("language"));
-            Text = "Umiguri Tools";
+            Text = "Umiguri Tools " + Application.ProductVersion;
             Font = new Font("Segoe UI", 9f);
             AutoScaleDimensions = new SizeF(96, 96);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(1180, 740);
+            ClientSize = new Size(1290, 760);
             MinimumSize = new Size(900, 560);
             StartPosition = FormStartPosition.CenterScreen;
             BackColor = Color.FromArgb(244, 245, 249);
@@ -83,7 +87,7 @@ namespace UmiguriTools
 
         static Button Btn()
         {
-            var b = new Button { AutoSize = true, FlatStyle = FlatStyle.Flat, BackColor = Color.White, Padding = new Padding(8, 3, 8, 3), Margin = new Padding(0, 0, 8, 0) };
+            var b = new Button { AutoSize = true, FlatStyle = FlatStyle.Flat, BackColor = Color.White, Padding = new Padding(4, 3, 4, 3), Margin = new Padding(0, 0, 6, 0) };
             b.FlatAppearance.BorderColor = Color.FromArgb(200, 204, 216);
             return b;
         }
@@ -113,16 +117,19 @@ namespace UmiguriTools
             list.Dock = DockStyle.Fill;
             foreach (string c in Columns) list.Columns.Add("", int.Parse(c.Split('|')[1]));
 
-            var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, Size = new Size(1000, 540), SplitterDistance = 370, SplitterWidth = 8, Margin = new Padding(0, 0, 0, 10) };
+            var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, Size = new Size(1000, 540), SplitterDistance = 310, SplitterWidth = 8, Margin = new Padding(0, 0, 0, 10) };
             split.Panel1.Controls.Add(list);
             var frame = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(10, 8, 4, 8) };
+            var sound = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 0, 0, 6) };
+            sound.Controls.AddRange(new Control[] { audioLabel, audio, setAudio });
             frame.Controls.Add(details);
+            frame.Controls.Add(sound);
             split.Panel2.Controls.Add(frame);
 
             var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(0, 0, 0, 6) };
             both.BackColor = Accent; both.ForeColor = Color.White; both.FlatAppearance.BorderColor = Accent;
-            toBroken.Margin = new Padding(24, 0, 8, 0); undo.Margin = new Padding(24, 0, 8, 0);
-            actions.Controls.AddRange(new Control[] { both, map, repair, toBroken, back, undo, open });
+            convert.Margin = toBroken.Margin = undo.Margin = new Padding(10, 0, 6, 0);
+            actions.Controls.AddRange(new Control[] { both, map, repair, convert, toBroken, back, undo, open });
 
             content.Controls.Add(top); content.Controls.Add(bar); content.Controls.Add(split); content.Controls.Add(actions); content.Controls.Add(status);
             Controls.Add(content);
@@ -156,6 +163,14 @@ namespace UmiguriTools
             map.Click += (s, e) => Run("map", Mappable(), (w, x) => w.Map(x));
             repair.Click += (s, e) => Run("repair", Repairable(), (w, x) => w.Repair(x));
             both.Click += (s, e) => Run("both", Mappable().Union(Repairable()).ToList(), (w, x) => w.MapAndRepair(x));
+            convert.Click += (s, e) => Run("convert", Convertible(), (w, x) => w.Convert(x));
+            audio.SelectedIndexChanged += (s, e) => { if (!filling) UpdateAudioButton(); };
+            setAudio.Click += (s, e) =>
+            {
+                Song x = Selected;
+                var file = (string)audio.SelectedItem;
+                if (x != null && file != null) Run("audio", new List<Song> { x }, (w, y) => w.SwitchAudio(y, file), file);
+            };
             toBroken.Click += (s, e) => Run("out", ToBroken(), (w, x) => w.MoveToBroken(x));
             back.Click += (s, e) => Run("back", Returnable(), (w, x) => w.MoveBack(x));
             undo.Click += (s, e) => Undo();
@@ -168,6 +183,7 @@ namespace UmiguriTools
             gameLabel.Text = L.T("game"); browse.Text = L.T("browse"); search.Text = L.T("drives"); rescan.Text = L.T("rescan");
             filterLabel.Text = L.T("show"); findLabel.Text = L.T("find"); all.Text = L.T("all"); none.Text = L.T("none");
             undo.Text = L.T("undo"); open.Text = L.T("open"); loader.Cancel.Text = L.T("cancel");
+            audioLabel.Text = L.T("m.audio") + ":"; setAudio.Text = L.T("act.audio");
             filling = true;
             int f = Math.Max(0, filter.SelectedIndex);
             filter.Items.Clear();
@@ -292,6 +308,8 @@ namespace UmiguriTools
                 case 4: if (s.Problems.Count == 0) return false; break;
                 case 5: if (s.Duplicates.Count == 0) return false; break;
                 case 6: if (!s.InBroken) return false; break;
+                case 7: if (s.Missing.Count == 0) return false; break;
+                case 8: if (!s.HasSus) return false; break;
             }
             string q = find.Text.Trim();
             return q.Length == 0 || (s.Name + " " + s.Title + " " + s.Artist + " " + s.Genre).IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0;
@@ -317,6 +335,14 @@ namespace UmiguriTools
             return n.Length > 3 ? n.Substring(0, 3) : n;
         }
 
+        static string TypeText(Song s)
+        {
+            var charts = s.Direct.Count > 0 ? s.Direct : s.ToCopy;
+            return string.Join("+", charts.Select(c => c.IsUgc ? "UGC" : "SUS").Distinct().OrderBy(t => t));
+        }
+
+        static string MissingText(Song s) { return string.Join(", ", s.Missing.Select(m => L.T(m))); }
+
         static string DuplicateText(Song s)
         {
             return s.Duplicates.Count == 0 ? "" : (s.Duplicates.Count > 1 ? s.Duplicates.Count + "× " : "") + s.Duplicates[0].Reason;
@@ -326,14 +352,16 @@ namespace UmiguriTools
         {
             var rows = songs.Where(Matches).Select(s =>
             {
-                var i = new ListViewItem(new[] { s.Name, (s.InBroken ? L.T("moved.tag") + " " : "") + s.Genre, L.T("st." + s.Status),
+                var i = new ListViewItem(new[] { s.Name, TypeText(s), (s.InBroken ? L.T("moved.tag") + " " : "") + s.Genre, L.T("st." + s.Status), MissingText(s),
                     Cell(s, 0), Cell(s, 1), Cell(s, 2), Cell(s, 3), Cell(s, 4), Cell(s, 5), DuplicateText(s) });
                 i.Tag = s;
                 i.Checked = marked.Contains(s);
                 i.UseItemStyleForSubItems = false;
                 foreach (ListViewItem.ListViewSubItem sub in i.SubItems) sub.BackColor = Color.White;
-                i.SubItems[2].BackColor = StatusColor(s.Status);
-                if (s.Duplicates.Count > 0) i.SubItems[9].BackColor = Color.FromArgb(226, 220, 250);
+                i.SubItems[1].BackColor = s.HasUgc && !s.HasSus ? Color.FromArgb(250, 190, 246) : Color.FromArgb(222, 224, 230);
+                i.SubItems[3].BackColor = StatusColor(s.Status);
+                if (s.Missing.Count > 0) i.SubItems[4].BackColor = StatusColor(s.Missing.Contains("m.audio") ? SongStatus.Broken : SongStatus.Incomplete);
+                if (s.Duplicates.Count > 0) i.SubItems[11].BackColor = Color.FromArgb(226, 220, 250);
                 return i;
             });
             if (sortColumn >= 0)
@@ -341,11 +369,14 @@ namespace UmiguriTools
                 Func<ListViewItem, string> key = i => i.SubItems[sortColumn].Text;
                 rows = sortDown ? rows.OrderByDescending(key, new NaturalOrder()) : rows.OrderBy(key, new NaturalOrder());
             }
+            string selected = Selected == null ? null : Selected.Dir;
             filling = true;
             list.BeginUpdate();
             list.Items.Clear();
             list.Items.AddRange(rows.ToArray());
             list.EndUpdate();
+            ListViewItem again = list.Items.Cast<ListViewItem>().FirstOrDefault(i => ((Song)i.Tag).Dir == selected);
+            if (again != null) { again.Selected = again.Focused = true; again.EnsureVisible(); }
             filling = false;
 
             Func<Func<Song, bool>, int> n = f => songs.Count(f);
@@ -358,6 +389,7 @@ namespace UmiguriTools
         {
             if (s == SongStatus.Ok || s == SongStatus.Fixed) return Color.FromArgb(214, 241, 220);
             if (s == SongStatus.Broken) return Color.FromArgb(252, 214, 214);
+            if (s == SongStatus.Incomplete) return Color.FromArgb(255, 224, 196);
             if (s == SongStatus.Check) return Color.FromArgb(253, 238, 200);
             return Color.FromArgb(210, 228, 252);
         }
@@ -368,8 +400,34 @@ namespace UmiguriTools
             Fill();
         }
 
+        Song Selected { get { return list.SelectedItems.Count == 0 ? null : (Song)list.SelectedItems[0].Tag; } }
+
+        void ShowAudio()
+        {
+            Song s = Selected;
+            bool before = filling;
+            filling = true;
+            audio.Items.Clear();
+            if (s != null)
+            {
+                audio.Items.AddRange(s.AudioFiles.ToArray());
+                audio.SelectedItem = s.CurrentAudio;      // stays empty when the charts differ
+            }
+            filling = before;
+            UpdateAudioButton();
+        }
+
+        void UpdateAudioButton()
+        {
+            Song s = Selected;
+            bool any = !busy && s != null && s.Direct.Count > 0;
+            audio.Enabled = any && s.AudioFiles.Count(f => f != s.CurrentAudio) > 0;
+            setAudio.Enabled = any && audio.SelectedItem != null && (string)audio.SelectedItem != s.CurrentAudio;
+        }
+
         void ShowDetails()
         {
+            ShowAudio();
             if (list.SelectedItems.Count == 0)
             {
                 details.Text = scanErrors.Count > 0 ? L.T("d.unreadable") + "\r\n" + string.Join("\r\n", scanErrors)
@@ -381,12 +439,13 @@ namespace UmiguriTools
             t.AppendLine(s.Title + (s.Artist.Length > 0 ? "  –  " + s.Artist : "")).AppendLine(s.Dir).AppendLine();
             foreach (Chart c in s.Direct.OrderBy(c => c.Diff))
                 t.AppendLine("  " + Difficulty.Name(c.Diff) + (c.NeedsMap && !s.MapBlocked ? " → " + Difficulty.Name(c.Effective) : "") + "   " + L.T("d.level") + " " + c.Level + "   " + c.FileName);
+            if (s.Missing.Count > 0) t.AppendLine().AppendLine(L.T("col.missing") + ": " + MissingText(s));
             if (s.Problems.Count > 0) t.AppendLine().AppendLine(L.T("d.problems"));
             foreach (Msg p in s.Problems) t.AppendLine("  " + p);
             if (s.CanRepair) t.AppendLine().AppendLine(L.T("d.plan"));
             foreach (Chart c in s.ToCopy) t.AppendLine("  " + L.T("d.copychart", Difficulty.Name(c.Effective), Scanner.Rel(c.Path, s.Dir)));
-            foreach (CopyPlan f in s.FileCopies) t.AppendLine("  " + L.T("d.copyfile", Scanner.Rel(f.From, s.Dir)));
-            foreach (AudioPlan a in s.AudioFixes) t.AppendLine("  " + L.T("d.audio", a.Chart.FileName, a.File));
+            foreach (CopyPlan f in s.FileCopies) t.AppendLine("  " + L.T("d.copyfile", f.From.StartsWith(s.Dir + "\\", StringComparison.OrdinalIgnoreCase) ? Scanner.Rel(f.From, s.Dir) : f.From));
+            foreach (HeaderPlan a in s.HeaderFixes) t.AppendLine("  " + L.T("d.header", L.T(a.Field), a.Chart.FileName, a.Value));
             if (s.MoveTo != null) t.AppendLine("  " + L.T("d.move", s.MoveTo));
             if (s.Duplicates.Count > 0) t.AppendLine().AppendLine(L.T("d.dups"));
             foreach (DuplicateRef d in s.Duplicates) t.AppendLine("  " + d.Reason + ": " + d.Other.Dir);
@@ -399,6 +458,7 @@ namespace UmiguriTools
 
         List<Song> Mappable() { return marked.Where(s => s.CanMap || s.CanMapUncertain).ToList(); }
         List<Song> Repairable() { return marked.Where(s => s.CanRepair).ToList(); }
+        List<Song> Convertible() { return marked.Where(s => s.CanConvert).ToList(); }
         List<Song> ToBroken() { return marked.Where(s => s.AudioMissing && !s.InBroken && s.Movable).ToList(); }
         List<Song> Returnable() { return marked.Where(s => s.InBroken && !s.AudioMissing && !s.CanRepair && s.Movable).ToList(); }
 
@@ -409,10 +469,12 @@ namespace UmiguriTools
             Set(both, "both", Mappable().Union(Repairable()).Count());
             both.BackColor = both.Enabled ? Accent : Color.White;
             both.FlatAppearance.BorderColor = both.Enabled ? Accent : map.FlatAppearance.BorderColor;
+            Set(convert, "convert", Convertible().Count);
             Set(toBroken, "out", ToBroken().Count);
             Set(back, "back", Returnable().Count);
             undo.Enabled = !busy && Paths != null && Journal.FindLast(Paths) != null;
             open.Enabled = !busy;
+            UpdateAudioButton();
         }
 
         void Set(Button b, string action, int n)
@@ -421,11 +483,11 @@ namespace UmiguriTools
             b.Enabled = n > 0 && !busy;
         }
 
-        async void Run(string action, List<Song> targets, Action<Worker, Song> work)
+        async void Run(string action, List<Song> targets, Action<Worker, Song> work, params object[] args)
         {
             GamePaths p = Paths;
             if (busy || p == null || targets.Count == 0) return;
-            string explain = L.T("why." + action);
+            string explain = L.T("why." + action, args);
             int unsure = action == "map" || action == "both" ? targets.Count(s => s.CanMapUncertain) : 0;
             if (unsure > 0) explain += "\n\n" + L.T("confirm.unsure", unsure);
             var name = new Msg("act." + action);
@@ -442,7 +504,7 @@ namespace UmiguriTools
             SetBusy(false, null);
             RunReport r = w.Report;
             ShowErrors(r.Errors);
-            await ScanAsync(new Msg("say.done", name, r.Songs, r.Mapped, r.Copied, r.Fixed, r.Moved, r.Errors.Count));
+            await ScanAsync(new Msg("say.done", name, r.Songs, r.Mapped, r.Copied, r.Fixed, r.Moved, r.Errors.Count, r.Converted));
         }
 
         async void Undo()
@@ -471,7 +533,7 @@ namespace UmiguriTools
 
         void OpenFolder()
         {
-            string dir = list.SelectedItems.Count > 0 ? ((Song)list.SelectedItems[0].Tag).Dir : Paths == null ? null : Paths.Music;
+            string dir = Selected != null ? Selected.Dir : Paths == null ? null : Paths.Music;
             if (dir != null && Directory.Exists(dir)) Process.Start("explorer.exe", "\"" + dir + "\"");
         }
 

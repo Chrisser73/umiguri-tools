@@ -17,7 +17,7 @@ namespace UmiguriTools
     public static class L
     {
         public static readonly string[] Codes = { "en", "ja", "de", "ko", "zh", "fr" };
-        public static readonly string[] Names = { "English", "日本語", "Deutsch", "한국어", "简体中文", "Français" };
+        public static readonly string[] Names = { "English", "日本語 (Japanese)", "Deutsch (German)", "한국어 (Korean)", "简体中文 (Chinese)", "Français (French)" };
         public static int Current;
 
         public static readonly Dictionary<string, string[]> Table = new Dictionary<string, string[]>();
@@ -52,7 +52,7 @@ namespace UmiguriTools
 
             // filters
             A("filter.all", "All", "すべて", "Alle", "전체", "全部", "Tous");
-            A("filter.map", "Mappable", "変換可能", "Mappbar", "변환 가능", "可转换", "Convertibles");
+            A("filter.map", "Mappable", "難易度修正可", "Mappbar", "난이도 수정 가능", "可修正难度", "Difficulté à corriger");
             A("filter.repair", "Repairable", "修復可能", "Reparierbar", "복구 가능", "可修复", "Réparables");
             A("filter.broken", "Broken", "破損", "Kaputt", "손상됨", "已损坏", "Cassés");
             A("filter.check", "Needs a look", "要確認", "Prüfen", "확인 필요", "需检查", "À vérifier");
@@ -66,26 +66,21 @@ namespace UmiguriTools
             A("col.dup", "Duplicate", "重複", "Duplikat", "중복", "重复", "Doublon");
             A("moved.tag", "[moved out]", "[隔離済み]", "[ausgelagert]", "[격리됨]", "[已移出]", "[à l'écart]");
             A("yes", "yes", "あり", "ja", "있음", "有", "oui");
-            A("summary", "{0} songs   {1} mappable   {2} repairable   {3} broken   {4} duplicates",
-                "{0} 曲   変換可能 {1}   修復可能 {2}   破損 {3}   重複 {4}",
-                "{0} Songs   {1} mappbar   {2} reparierbar   {3} kaputt   {4} Duplikate",
-                "{0}곡   변환 가능 {1}   복구 가능 {2}   손상 {3}   중복 {4}",
-                "{0} 首   可转换 {1}   可修复 {2}   已损坏 {3}   重复 {4}",
-                "{0} morceaux   {1} convertibles   {2} réparables   {3} cassés   {4} doublons");
+            A("summary", "{0} songs   {1} mappable   {2} repairable   {3} broken   {4} duplicates", "{0} 曲   難易度修正可 {1}   修復可能 {2}   破損 {3}   重複 {4}", "{0} Songs   {1} mappbar   {2} reparierbar   {3} kaputt   {4} Duplikate", "{0}곡   난이도 수정 {1}   복구 가능 {2}   손상 {3}   중복 {4}", "{0} 首   可修正难度 {1}   可修复 {2}   已损坏 {3}   重复 {4}", "{0} morceaux   {1} à corriger   {2} réparables   {3} cassés   {4} doublons");
 
             // status
             A("st.Ok", "OK", "OK", "OK", "정상", "正常", "OK");
             A("st.Fixed", "OK again", "修復済み", "Wieder OK", "다시 정상", "已恢复", "De nouveau OK");
-            A("st.Map", "Mappable", "変換可能", "Mappbar", "변환 가능", "可转换", "Convertible");
+            A("st.Map", "Mappable", "難易度修正可", "Mappbar", "난이도 수정 가능", "可修正难度", "Diff. à corriger");
             A("st.Repair", "Repairable", "修復可能", "Reparierbar", "복구 가능", "可修复", "Réparable");
-            A("st.MapRepair", "Map + repair", "変換 + 修復", "Mappen + Rep.", "변환 + 복구", "转换 + 修复", "Conv. + réparer");
+            A("st.MapRepair", "Map + repair", "難易度 + 修復", "Mappen + Rep.", "난이도 + 복구", "难度 + 修复", "Diff. + réparer");
             A("st.Broken", "Broken", "破損", "Kaputt", "손상됨", "已损坏", "Cassé");
             A("st.Check", "Needs a look", "要確認", "Prüfen", "확인 필요", "需检查", "À vérifier");
 
             // actions
-            A("act.map", "Map", "変換", "Mappen", "변환", "转换", "Convertir");
+            A("act.map", "Map", "難易度を修正", "Mappen", "난이도 수정", "修正难度", "Corriger la difficulté");
             A("act.repair", "Repair", "修復", "Reparieren", "복구", "修复", "Réparer");
-            A("act.both", "Map + repair", "変換 + 修復", "Mappen + Reparieren", "변환 + 복구", "转换 + 修复", "Convertir + réparer");
+            A("act.both", "Map + repair", "難易度を修正 + 修復", "Mappen + Reparieren", "난이도 수정 + 복구", "修正难度 + 修复", "Corriger + réparer");
             A("act.out", "Move out broken", "破損曲を隔離", "Kaputte auslagern", "손상된 곡 격리", "移出损坏歌曲", "Mettre à l'écart");
             A("act.back", "Back to music", "music に戻す", "Zurück in music", "music으로 되돌리기", "移回 music", "Remettre dans music");
             A("why.map", "Rewrites the difficulty in the chart header. Master becomes ULTIMA.",
@@ -94,12 +89,7 @@ namespace UmiguriTools
                 "채보 헤더의 난이도를 바꿉니다. Master는 ULTIMA가 됩니다.",
                 "改写谱面文件头中的难度。Master 会变为 ULTIMA。",
                 "Réécrit la difficulté dans l'en-tête du chart. Master devient ULTIMA.");
-            A("why.repair", "Copies charts, audio and covers into the song folder, corrects audio entries and moves misplaced song folders.",
-                "譜面・音源・ジャケットを曲フォルダーにコピーし、音源の指定を修正し、場所が違う曲フォルダーを移動します。",
-                "Kopiert Charts, Audio und Cover in den Songordner, korrigiert Audio-Einträge und verschiebt falsch liegende Songordner.",
-                "채보, 음원, 커버를 곡 폴더로 복사하고 음원 항목을 수정하며 위치가 잘못된 곡 폴더를 옮깁니다.",
-                "将谱面、音频和封面复制到歌曲文件夹，修正音频条目，并移动位置错误的歌曲文件夹。",
-                "Copie les charts, l'audio et les pochettes dans le dossier du morceau, corrige les entrées audio et déplace les dossiers mal placés.");
+            A("why.repair", "Copies charts, audio and covers into the song folder, also from a duplicate of the song. Corrects audio, cover and song ID entries and moves song folders that are not inside a genre folder. The genre stays as it is.", "譜面・音源・ジャケットを曲フォルダーにコピーします (重複している同じ曲からも)。音源・ジャケット・曲 ID の指定を修正し、ジャンルフォルダー直下にない曲フォルダーを移動します。ジャンルは変わりません。", "Kopiert Charts, Audio und Cover in den Songordner, auch aus einem Duplikat des Songs. Korrigiert Einträge für Audio, Cover und Song-ID und verschiebt Songordner, die nicht direkt in einem Genre-Ordner liegen. Das Genre bleibt, wie es ist.", "채보, 음원, 커버를 곡 폴더로 복사합니다(중복된 같은 곡에서도). 음원, 커버, 곡 ID 항목을 수정하고 장르 폴더 바로 아래에 없는 곡 폴더를 옮깁니다. 장르는 그대로 유지됩니다.", "将谱面、音频和封面复制到歌曲文件夹，也会从重复的同一歌曲中复制。修正音频、封面和歌曲 ID 条目，并移动不在分类文件夹下的歌曲文件夹。分类保持不变。", "Copie les charts, l'audio et les pochettes dans le dossier du morceau, aussi depuis un doublon. Corrige les entrées audio, pochette et identifiant, et déplace les dossiers qui ne sont pas directement dans un genre. Le genre ne change pas.");
             A("why.both", "Repairs first, then rewrites the difficulties.", "先に修復し、その後で難易度を書き換えます。", "Repariert zuerst und schreibt dann die Stufen um.",
                 "먼저 복구한 다음 난이도를 바꿉니다.", "先修复，再改写难度。", "Répare d'abord, puis réécrit les difficultés.");
             A("why.out", "Moves songs without audio to data\\_broken-songs.", "音源のない曲を data\\_broken-songs に移動します。", "Verschiebt Songs ohne Audio nach data\\_broken-songs.",
@@ -132,12 +122,7 @@ namespace UmiguriTools
             A("say.failed", "Scan failed: {0}", "スキャンに失敗しました: {0}", "Fehler beim Scan: {0}", "스캔 실패: {0}", "扫描失败：{0}", "Échec de l'analyse : {0}");
             A("say.unreadable", "{0}  Unreadable files or folders: {1}, see below.", "{0}  読み取れないファイル・フォルダー: {1} (下を参照)", "{0}  Nicht lesbare Dateien oder Ordner: {1}, siehe unten.",
                 "{0}  읽을 수 없는 파일 또는 폴더: {1}, 아래 참고.", "{0}  无法读取的文件或文件夹：{1}，见下方。", "{0}  Fichiers ou dossiers illisibles : {1}, voir ci-dessous.");
-            A("say.done", "{0} finished. Songs: {1}, difficulties rewritten: {2}, files copied: {3}, audio entries corrected: {4}, folders moved: {5}, errors: {6}. Restart UMIGURI.",
-                "{0} 完了。曲: {1}、難易度の書き換え: {2}、コピー: {3}、音源の修正: {4}、フォルダー移動: {5}、エラー: {6}。UMIGURI を再起動してください。",
-                "{0} fertig. Songs: {1}, Stufen umgeschrieben: {2}, Dateien kopiert: {3}, Audio-Einträge korrigiert: {4}, Ordner verschoben: {5}, Fehler: {6}. UMIGURI neu starten.",
-                "{0} 완료. 곡: {1}, 난이도 변경: {2}, 파일 복사: {3}, 음원 항목 수정: {4}, 폴더 이동: {5}, 오류: {6}. UMIGURI를 다시 시작하세요.",
-                "{0} 完成。歌曲：{1}，改写难度：{2}，复制文件：{3}，修正音频条目：{4}，移动文件夹：{5}，错误：{6}。请重启 UMIGURI。",
-                "{0} : terminé. Morceaux : {1}, difficultés réécrites : {2}, fichiers copiés : {3}, entrées audio corrigées : {4}, dossiers déplacés : {5}, erreurs : {6}. Redémarrez UMIGURI.");
+            A("say.done", "{0} finished. Songs: {1}, difficulties rewritten: {2}, files copied: {3}, entries corrected: {4}, folders moved: {5}, charts converted: {7}, errors: {6}. Restart UMIGURI.", "{0} 完了。曲: {1}、難易度の書き換え: {2}、コピー: {3}、項目の修正: {4}、フォルダー移動: {5}、譜面の変換: {7}、エラー: {6}。UMIGURI を再起動してください。", "{0} fertig. Songs: {1}, Stufen umgeschrieben: {2}, Dateien kopiert: {3}, Einträge korrigiert: {4}, Ordner verschoben: {5}, Charts konvertiert: {7}, Fehler: {6}. UMIGURI neu starten.", "{0} 완료. 곡: {1}, 난이도 변경: {2}, 파일 복사: {3}, 항목 수정: {4}, 폴더 이동: {5}, 채보 변환: {7}, 오류: {6}. UMIGURI를 다시 시작하세요.", "{0} 完成。歌曲：{1}，改写难度：{2}，复制文件：{3}，修正条目：{4}，移动文件夹：{5}，转换谱面：{7}，错误：{6}。请重启 UMIGURI。", "{0} : terminé. Morceaux : {1}, difficultés réécrites : {2}, fichiers copiés : {3}, entrées corrigées : {4}, dossiers déplacés : {5}, charts convertis : {7}, erreurs : {6}. Redémarrez UMIGURI.");
             A("say.undone", "Last run undone. Errors: {0}", "最後の処理を元に戻しました。エラー: {0}", "Letzter Lauf zurückgenommen. Fehler: {0}", "마지막 작업을 취소했습니다. 오류: {0}", "已撤销上次操作。错误：{0}", "Dernière opération annulée. Erreurs : {0}");
             A("browse.hint", "Choose the UMIGURI folder or any folder inside it", "UMIGURI のフォルダー、またはその中のフォルダーを選択", "UMIGURI-Ordner oder einen Ordner darin wählen",
                 "UMIGURI 폴더 또는 그 안의 폴더를 선택하세요", "选择 UMIGURI 文件夹或其中的任意文件夹", "Choisissez le dossier UMIGURI ou un dossier qu'il contient");
@@ -156,7 +141,7 @@ namespace UmiguriTools
             A("d.plan", "Repair would:", "修復の内容:", "Reparieren würde:", "복구 시 수행할 작업:", "修复将执行：", "La réparation va :");
             A("d.copychart", "copy {0} here: {1}", "{0} をここにコピー: {1}", "{0} hierher kopieren: {1}", "{0} 채보를 여기로 복사: {1}", "将 {0} 复制到此处：{1}", "copier {0} ici : {1}");
             A("d.copyfile", "copy file here: {0}", "ファイルをここにコピー: {0}", "Datei hierher kopieren: {0}", "파일을 여기로 복사: {0}", "将文件复制到此处：{0}", "copier le fichier ici : {0}");
-            A("d.audio", "set audio entry: {0} → {1}", "音源の指定を変更: {0} → {1}", "Audio-Eintrag setzen: {0} → {1}", "음원 항목 설정: {0} → {1}", "设置音频条目：{0} → {1}", "définir l'entrée audio : {0} → {1}");
+            A("d.header", "set {0} in {1}: {2}", "{1} の{0}を設定: {2}", "{0} setzen in {1}: {2}", "{1}의 {0} 설정: {2}", "设置 {1} 的{0}：{2}", "définir {0} dans {1} : {2}");
             A("d.move", "move the song folder to: {0}", "曲フォルダーの移動先: {0}", "Songordner verschieben nach: {0}", "곡 폴더를 이동: {0}", "将歌曲文件夹移动到：{0}", "déplacer le dossier du morceau vers : {0}");
             A("d.dups", "Duplicates:", "重複:", "Duplikate:", "중복:", "重复：", "Doublons :");
             A("d.notes", "Notes:", "備考:", "Hinweise:", "참고:", "备注：", "Remarques :");
@@ -188,6 +173,34 @@ namespace UmiguriTools
             A("dup.song", "same song", "同じ曲", "gleicher Song", "같은 곡", "同一首歌", "même morceau");
             A("dup.title", "same title and artist", "曲名とアーティストが同じ", "gleicher Titel und Artist", "제목과 아티스트 동일", "标题和艺术家相同", "même titre et artiste");
             A("dup.id", "same song ID, other title", "曲 ID が同じで曲名が違う", "gleiche Song-ID, anderer Titel", "곡 ID는 같고 제목이 다름", "歌曲 ID 相同，标题不同", "même identifiant, autre titre");
+
+            // file type and missing content
+            A("col.type", "Type", "形式", "Typ", "형식", "格式", "Type");
+            A("col.missing", "Missing", "不足", "Fehlt", "누락", "缺少", "Manquant");
+            A("m.audio", "Audio", "音源", "Audio", "음원", "音频", "Audio");
+            A("m.cover", "Cover", "ジャケット", "Cover", "커버", "封面", "Pochette");
+            A("m.id", "Song ID", "曲 ID", "Song-ID", "곡 ID", "歌曲 ID", "Identifiant");
+            A("m.level", "Level", "レベル", "Level", "레벨", "等级", "Niveau");
+            A("m.diff", "Difficulty", "難易度", "Stufe", "난이도", "难度", "Difficulté");
+            A("st.Incomplete", "Missing content", "不足あり", "Unvollständig", "누락 있음", "内容缺失", "Incomplet");
+            A("filter.missing", "Missing content", "不足あり", "Unvollständig", "누락 있음", "内容缺失", "Incomplets");
+            A("filter.sus", "SUS format", "SUS 形式", "SUS-Format", "SUS 형식", "SUS 格式", "Format SUS");
+            A("act.convert", "Convert SUS to UGC", "SUS を UGC に変換", "SUS in UGC umwandeln", "SUS를 UGC로 변환", "SUS 转 UGC", "Convertir SUS en UGC");
+            A("why.convert", "Converts all SUS charts of these songs to UGC, with the correct difficulties. A song is converted completely or not at all: if a note could get lost, its SUS files stay. The SUS originals are kept in data\\_umiguri-tools-backup.", "これらの曲の SUS 譜面をすべて、正しい難易度で UGC に変換します。曲ごとに全部変換するか、まったく変換しないかのどちらかです。ノーツが失われる可能性がある場合、SUS はそのまま残ります。元の SUS は data\\_umiguri-tools-backup に保存されます。", "Wandelt alle SUS-Charts dieser Songs in UGC um, mit den richtigen Stufen. Ein Song wird ganz oder gar nicht umgewandelt: Könnte eine Note verloren gehen, bleiben seine SUS-Dateien. Die SUS-Originale liegen danach in data\\_umiguri-tools-backup.", "이 곡들의 모든 SUS 채보를 올바른 난이도로 UGC로 변환합니다. 곡 단위로 전부 변환하거나 전혀 변환하지 않습니다. 노트가 손실될 수 있으면 SUS 파일을 그대로 둡니다. SUS 원본은 data\\_umiguri-tools-backup에 보관됩니다.", "将这些歌曲的所有 SUS 谱面转换为 UGC，并使用正确的难度。每首歌要么全部转换，要么完全不转换：若可能丢失音符，则保留其 SUS 文件。SUS 原文件保存在 data\\_umiguri-tools-backup。", "Convertit en UGC tous les charts SUS de ces morceaux, avec les bonnes difficultés. Un morceau est converti entièrement ou pas du tout : si une note risque d'être perdue, ses fichiers SUS restent. Les originaux SUS sont conservés dans data\\_umiguri-tools-backup.");
+            A("c.exists", "{0} already exists", "{0} は既に存在します", "{0} existiert schon", "{0}이(가) 이미 있습니다", "{0} 已存在", "{0} existe déjà");
+
+            // audio switch
+            A("act.audio", "Switch audio", "音源を切り替え", "Audio umschalten", "음원 전환", "切换音频", "Changer l'audio");
+            A("why.audio", "All charts in the folder of this song will play “{0}”. No audio file is changed or deleted. The offset stays the same, so the notes only match if both versions have the same timing.", "この曲のフォルダーにあるすべての譜面が「{0}」を再生するようになります。音源ファイルは変更も削除もされません。オフセットはそのままなので、両方の音源のタイミングが同じ場合にのみノーツが合います。", "Alle Charts im Ordner dieses Songs spielen danach „{0}“. Es wird keine Audiodatei geändert oder gelöscht. Der Versatz bleibt gleich, die Noten passen also nur, wenn beide Versionen das gleiche Timing haben.", "이 곡 폴더의 모든 채보가 '{0}'을(를) 재생하게 됩니다. 음원 파일은 변경되거나 삭제되지 않습니다. 오프셋은 그대로이므로 두 버전의 타이밍이 같을 때만 노트가 맞습니다.", "该歌曲文件夹中的所有谱面都将播放“{0}”。不会更改或删除任何音频文件。偏移保持不变，因此只有两个版本的时间轴相同时音符才会对齐。", "Tous les charts du dossier de ce morceau joueront « {0} ». Aucun fichier audio n'est modifié ni supprimé. Le décalage reste le même : les notes ne correspondent que si les deux versions ont le même timing.");
+
+            // conversion refused
+            A("c.syntax", "cannot read this line: {0}", "読み取れない行: {0}", "Zeile nicht lesbar: {0}", "읽을 수 없는 줄: {0}", "无法读取此行：{0}", "ligne illisible : {0}");
+            A("c.note", "unknown note at {0} ({1})", "{0} に不明なノーツ ({1})", "unbekannte Note bei {0} ({1})", "{0}에 알 수 없는 노트 ({1})", "{0} 处有未知音符（{1}）", "note inconnue à {0} ({1})");
+            A("c.overlap", "overlapping notes at {0}", "{0} でノーツが重なっています", "überlappende Noten bei {0}", "{0}에서 노트가 겹침", "{0} 处音符重叠", "notes superposées à {0}");
+            A("c.open", "HOLD or SLIDE without start or end at {0}", "{0} の HOLD / SLIDE に始点または終点がありません", "HOLD oder SLIDE ohne Anfang oder Ende bei {0}", "{0}의 HOLD 또는 SLIDE에 시작이나 끝이 없음", "{0} 处的 HOLD 或 SLIDE 缺少起点或终点", "HOLD ou SLIDE sans début ou fin à {0}");
+            A("c.airhold", "AIR-HOLD without a matching AIR at {0}", "{0} の AIR-HOLD に対応する AIR がありません", "AIR-HOLD ohne passendes AIR bei {0}", "{0}의 AIR-HOLD에 맞는 AIR가 없음", "{0} 处的 AIR-HOLD 没有对应的 AIR", "AIR-HOLD sans AIR correspondant à {0}");
+            A("c.air", "AIR does not fit the note below it at {0}", "{0} の AIR が下のノーツと一致しません", "AIR passt nicht zur Note darunter bei {0}", "{0}의 AIR가 아래 노트와 맞지 않음", "{0} 处的 AIR 与下方音符不匹配", "AIR ne correspond pas à la note en dessous à {0}");
+            A("c.meter", "unsupported time signature in bar {0} ({1})", "{0} 小節目の拍子は未対応です ({1})", "Taktart in Takt {0} nicht unterstützt ({1})", "{0}마디의 박자는 지원되지 않음 ({1})", "第 {0} 小节的拍号不受支持（{1}）", "mesure {0} : signature rythmique non prise en charge ({1})");
 
             // errors
             A("e.changed", "{0}: was changed since then and stays", "{0}: その後変更されたため残します", "{0}: wurde seitdem geändert und bleibt liegen", "{0}: 이후 변경되어 그대로 둡니다", "{0}：此后已被更改，予以保留", "{0} : modifié depuis, conservé");

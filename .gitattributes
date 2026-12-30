@@ -1,0 +1,5 @@
+# Reference charts must stay byte for byte as Margrete wrote them.
+tests/golden/* -text
+tests/refused/* -text
+*.png binary
+*.ico binary

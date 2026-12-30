@@ -39,9 +39,9 @@ namespace UmiguriTools
         static string Sus(string title, string id, object diff, string wave, bool marker = true, string notes = "")
         {
             return (marker ? "This chart is created for Project Sekai, patched with PjskSUSPatcher.\n" : "")
-                + "#TITLE \"" + title + "\"\n#ARTIST \"ナユタン星人\"\n"
+                + "#TITLE \"" + title + "\"\n#ARTIST \"デモ\"\n"
                 + (diff == null ? "" : "#DIFFICULTY " + diff + "\n") + "#PLAYLEVEL 9\n#SONGID \"" + id + "\"\n#WAVE \"" + wave + "\"\n#BPM01: 152\n"
-                + "#0041" + title.Length + ":1" + notes + "\n";
+                + "#JACKET \"j.png\"\n" + "#0041" + title.Length + ":1" + notes + "\n";
         }
 
         static readonly string[] Names = { "easy", "normal", "hard", "expert", "master" };
@@ -52,13 +52,20 @@ namespace UmiguriTools
             F(dir + "\\a.mp3", "audio");
         }
 
-        static List<Song> Scan() { return new Scanner(P, null).Scan().Songs; }
+        // Most tests are not about covers, so every song folder gets one.
+        static void Covers()
+        {
+            foreach (string d in Directory.GetDirectories(P.Music, "*", SearchOption.AllDirectories).Where(d => Directory.GetFiles(d).Any(Chart.IsChartFile)))
+                if (!File.Exists(d + "\\j.png") && !File.Exists(d + "\\nocover")) File.WriteAllText(d + "\\j.png", "img");
+        }
+
+        static List<Song> Scan() { Covers(); return new Scanner(P, null).Scan().Songs; }
         static Song One(string name) { return Scan().Single(s => s.Name == name); }
         static string Diffs(Song s) { return string.Join("", s.Direct.OrderBy(c => c.Diff).Select(c => c.Diff.ToString())); }
 
         static Dictionary<string, string> Snapshot()
         {
-            return Directory.GetFiles(P.Music, "*", SearchOption.AllDirectories).ToDictionary(f => f, f => Convert.ToBase64String(File.ReadAllBytes(f)));
+            return Directory.GetFiles(P.Music, "*", SearchOption.AllDirectories).Where(f => !f.EndsWith("j.png")).ToDictionary(f => f, f => Convert.ToBase64String(File.ReadAllBytes(f)));
         }
 
         static bool SameAs(Dictionary<string, string> a)
@@ -153,7 +160,7 @@ namespace UmiguriTools
             New();
             F(@"PJ\Ext\Ext master.sus", Sus("Ext", "3", 5, "song.wav")); F(@"PJ\Ext\song.ogg", "x"); F(@"PJ\Ext\other.mp3", "x");
             s = One("Ext");
-            Check(s.AudioFixes.Count == 1 && !s.AudioMissing, "same name with another extension is used");
+            Check(s.HeaderFixes.Count == 1 && !s.AudioMissing, "same name with another extension is used");
             new Worker(P).Repair(s);
             Check(One("Ext").Direct[0].Wave == "song.ogg" && One("Ext").Status == SongStatus.Ok, "audio entry is rewritten");
         }
@@ -163,7 +170,7 @@ namespace UmiguriTools
             New();
             F(@"PJ\NoAudio\n master.sus", Sus("NoAudio", "3", 4, "a.mp3"));
             F(@"PJ\Empty\n master.sus", Sus("Empty", "4", 5, "a.mp3")); F(@"PJ\Empty\a.mp3", "");
-            F(@"EXAMPLE\Silent\mas.ugc", "@VER\t4\n@TITLE\tSilent\n@DIFF\t3\n@SONGID\ts\n@BGM\t\n@JACKET\t\n");
+            F(@"EXAMPLE\Silent\mas.ugc", "@VER\t4\n@TITLE\tSilent\n@DIFF\t3\n@SONGID\ts\n@BGM\t\n@LEVEL\t1\n@JACKET\tj.png\n");
             var before = Snapshot();
             Check(One("NoAudio").Status == SongStatus.Broken && One("Empty").Status == SongStatus.Broken, "missing and empty audio is broken");
             Check(One("Silent").Status == SongStatus.Ok, "silent ugc example is not broken");
@@ -223,25 +230,266 @@ namespace UmiguriTools
             Check(shares.SequenceEqual(shares.OrderBy(x => x)) && shares.Last() > 0.4 && shares.Last() <= 1.0001, "scan progress grows");
         }
 
+        // Reference files were written by Margrete 1.9.3 from the same SUS files.
+        static string Canon(string ugc)
+        {
+            string til = "0";
+            var head = new List<string>(); var blocks = new List<string>();
+            foreach (string l in ugc.Replace("\r", "").Split('\n').Where(l => l.Length > 0 && !l.StartsWith("'")))
+            {
+                if (l.StartsWith("@USETIL")) til = l.Split('\t')[1];
+                else if (l.StartsWith("@")) head.Add(l);
+                else if (l.Contains(">")) blocks[blocks.Count - 1] += " " + l;
+                else blocks.Add("[" + til + "] " + l);
+            }
+            return string.Join("\n", head) + "\n" + string.Join("\n", blocks.OrderBy(b => b, StringComparer.Ordinal));
+        }
+
+        static void Golden()
+        {
+            CompareGolden(@"tests\golden");
+            foreach (string f in Directory.GetFiles(@"tests\refused", "*.sus"))
+            {
+                bool refused = false;
+                try { SusConverter.Convert(File.ReadAllText(f), 3); } catch (SusConverter.Refused) { refused = true; }
+                Check(refused, "chart that would lose notes is refused: " + Path.GetFileName(f));
+            }
+        }
+
+        static void Converting()
+        {
+            New();
+            SekaiSong(@"PJ\Conv", "Conv", "9", 0, 1, 2, 3, 4);
+            foreach (string f in Directory.GetFiles(Path.Combine(P.Music, @"PJ\Conv"), "*.sus")) File.WriteAllText(f, File.ReadAllText(f).Replace("#0041", "#BPM01: 150\n#00008: 01\n#00110: 14\n;"));
+            var before = Snapshot();
+            var w = new Worker(P); w.Convert(One("Conv"));
+            Song s = One("Conv");
+            Check(w.Report.Errors.Count == 0 && w.Report.Converted == 5 && Diffs(s) == "01235" && !s.HasSus && s.Status == SongStatus.Ok, "converted song has all five difficulties, was " + Diffs(s) + " " + s.Status + string.Join(";", w.Report.Errors));
+            Check(s.Direct.All(c => c.Title == "Conv" && c.SongId == "9" && c.Wave == "a.mp3" && c.Jacket == "j.png" && c.Level == "9"), "header survives");
+            Check(Journal.UndoLast(P).Count == 0 && SameAs(before), "undo brings the sus files back");
+
+            string hard = Path.Combine(P.Music, @"PJ\Conv\Conv hard.sus");
+            File.AppendAllText(hard, "#00530a: 14\n");
+            before = Snapshot();
+            w = new Worker(P); w.Convert(One("Conv"));
+            Check(w.Report.Errors.Count == 1 && w.Report.Converted == 0 && SameAs(before), "one bad chart leaves the whole song alone");
+            Check(SusConverter.Convert("#DIFFICULTY 4:狂☆5\n#00010:14", 4).Contains("@LEVEL\t5\r\n@WEATTR\t狂\r\n"), "WORLD'S END attribute and stars");
+        }
+
+        static void AudioSwitch()
+        {
+            New();
+            SekaiSong(@"PJ\Vocal", "Vocal", "1", 0, 1, 2, 3, 5);
+            F(@"PJ\Vocal\u.ugc", "@TITLE\tVocal\r\n@DIFF\t4\r\n@LEVEL\t5\r\n@SONGID\t1we\r\n@BGM\ta.mp3\r\n@BGMOFS\t0.50000\r\n@JACKET\tj.png\r\n");
+            F(@"PJ\Vocal\初音 solo.mp3", "other"); F(@"PJ\Vocal\empty.mp3", ""); F(@"PJ\Vocal\sub\far.mp3", "x");
+            Song s = One("Vocal");
+            Check(string.Join("|", s.AudioFiles) == "a.mp3|初音 solo.mp3" && s.CurrentAudio == "a.mp3", "choices are the usable files next to the charts, was " + string.Join("|", s.AudioFiles));
+            var before = Snapshot();
+            var w = new Worker(P); w.SwitchAudio(s, "初音 solo.mp3");
+            var after = Snapshot();
+            s = One("Vocal");
+            Check(w.Report.Errors.Count == 0 && w.Report.Fixed == 6 && s.Direct.All(c => c.Wave == "初音 solo.mp3") && s.CurrentAudio == "初音 solo.mp3", "all six charts play the other file");
+            Check(before.All(b => Encoding.UTF8.GetString(Convert.FromBase64String(b.Value)).Replace("a.mp3", "初音 solo.mp3") == Encoding.UTF8.GetString(Convert.FromBase64String(after[b.Key]))), "nothing but the audio entry changes");
+            Check(Journal.UndoLast(P).Count == 0 && SameAs(before), "undo brings the old audio back");
+
+            w = new Worker(P); w.SwitchAudio(One("Vocal"), "gone.mp3");
+            Check(w.Report.Errors.Count == 1 && SameAs(before), "a missing file changes nothing");
+
+            string one = Path.Combine(P.Music, @"PJ\Vocal\Vocal easy.sus");
+            File.WriteAllText(one, File.ReadAllText(one).Replace("a.mp3", "初音 solo.mp3"));
+            Check(One("Vocal").CurrentAudio == null, "charts with different audio have no common file");
+            w = new Worker(P); w.SwitchAudio(One("Vocal"), "a.mp3");
+            Check(w.Report.Fixed == 1 && One("Vocal").CurrentAudio == "a.mp3", "charts with different audio can be aligned");
+
+            File.Delete(Path.Combine(P.Music, @"PJ\Vocal\a.mp3"));
+            Check(One("Vocal").CurrentAudio == null, "missing audio is not shown as current");
+            new Worker(P).SwitchAudio(One("Vocal"), "初音 solo.mp3");
+            Check(!One("Vocal").AudioMissing, "switching also helps a song whose audio is gone");
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool PrintWindow(IntPtr w, IntPtr dc, int flags);
+        delegate bool WindowProc(IntPtr w, IntPtr l);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool EnumThreadWindows(uint thread, WindowProc p, IntPtr l);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr w, int id);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool PostMessage(IntPtr w, int m, IntPtr a, IntPtr b);
+
+        /// <summary>Clicks a button in the real window and confirms the question.</summary>
+        static void ClickAndConfirm(Button b)
+        {
+            bool confirmed = false;
+            using (var t = new System.Windows.Forms.Timer { Interval = 100 })
+            {
+                t.Tick += (s, e) => EnumThreadWindows(GetCurrentThreadId(), (w, l) =>
+                {
+                    IntPtr ok = Control.FromHandle(w) == null ? GetDlgItem(w, 1) : IntPtr.Zero;
+                    if (ok != IntPtr.Zero && !confirmed) { confirmed = true; PostMessage(w, 0x111, (IntPtr)1, ok); }
+                    return true;
+                }, IntPtr.Zero);
+                t.Start();
+                b.PerformClick();
+            }
+            Check(confirmed, "the question was asked for " + b.Text);
+            Wait(40);
+        }
+
+        static void Wait(int n) { for (int i = 0; i < n; i++) { Application.DoEvents(); Thread.Sleep(50); } }
+
+        static void AudioSwitchInWindow()
+        {
+            New();
+            L.Use("en");
+            SekaiSong(@"PJ\Vocal", "Vocal", "1", 0, 1, 2, 3, 5); F(@"PJ\Vocal\b.mp3", "other");
+            SekaiSong(@"PJ\Other", "Other", "2", 0, 1, 2, 3, 5);
+            Covers();
+            var before = Snapshot();
+            // DoEvents would drop the context after each call, and the window code after an await would run on another thread.
+            WindowsFormsSynchronizationContext.AutoInstall = false;
+            SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+            using (var form = new MainForm(root) { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000) })
+            {
+                form.Show();
+                Wait(30);
+                var view = AllControls(form).OfType<ListView>().Single();
+                var button = AllControls(form).OfType<Button>().Single(b => b.Text == "Switch audio");
+                Func<ComboBox> box = () => button.Parent.Controls.OfType<ComboBox>().Single();
+                Check(!button.Enabled && !box().Enabled, "no song selected, nothing to switch");
+                view.Items.Cast<ListViewItem>().Single(i => i.Text == "Other").Selected = true;
+                Check((string)box().SelectedItem == "a.mp3" && !box().Enabled && !button.Enabled, "a single audio file cannot be switched");
+                view.Items.Cast<ListViewItem>().Single(i => i.Text == "Vocal").Selected = true;
+                Check((string)box().SelectedItem == "a.mp3" && box().Enabled && !button.Enabled, "current audio is preselected");
+                box().SelectedItem = "b.mp3";
+                Check(button.Enabled && SameAs(before), "choosing alone changes nothing");
+                ClickAndConfirm(button);
+                Check(One("Vocal").CurrentAudio == "b.mp3" && One("Other").CurrentAudio == "a.mp3", "only the selected song is switched");
+                Check(view.SelectedItems.Count == 1 && view.SelectedItems[0].Text == "Vocal" && (string)box().SelectedItem == "b.mp3" && !button.Enabled, "song stays selected and shows the new audio");
+                ClickAndConfirm(AllControls(form).OfType<Button>().Single(b => b.Text == "Undo"));
+                Check(SameAs(before) && (string)box().SelectedItem == "a.mp3", "undo in the window works");
+                form.Close();
+            }
+        }
+
+        static void MissingContent()
+        {
+            New();
+            F(@"Blub\NoCover\n master.sus", Sus("NoCover", "3", 5, "a.mp3")); F(@"Blub\NoCover\a.mp3", "x"); F(@"Blub\NoCover\nocover", "");
+            Song s = One("NoCover");
+            Check(s.Status == SongStatus.Incomplete && s.Missing.Single() == "m.cover", "missing cover is not broken, was " + s.Status);
+            F(@"Blub\NoCover\art\front.jpg", "img");
+            s = One("NoCover");
+            Check(s.Status == SongStatus.Repair, "the only image can be used");
+            new Worker(P).Repair(s);
+            s = One("NoCover");
+            Check(s.Status == SongStatus.Ok && s.Direct[0].Jacket == "front.jpg" && s.Genre == "Blub", "cover entry is repaired, genre stays");
+
+            New();
+            F(@"Blub\Webp\n master.ugc", "@TITLE\tWebp\n@DIFF\t3\n@LEVEL\t13\n@SONGID\tw\n@BGM\ta.mp3\n@JACKET\tc.webp\n"); F(@"Blub\Webp\a.mp3", "x"); F(@"Blub\Webp\c.webp", "img");
+            Check(One("Webp").Status == SongStatus.Ok, "webp cover counts, was " + One("Webp").Status);
+
+            New();
+            SekaiSong(@"PJ\Full", "Full", "1", 0, 1, 2, 3, 5); SekaiSong(@"Blub\Twin", "Full", "1", 0, 1, 2, 3, 5);
+            File.Delete(Path.Combine(P.Music, @"Blub\Twin\a.mp3"));
+            s = One("Twin");
+            Check(s.Status == SongStatus.Repair && s.Missing.Contains("m.audio"), "audio can come from the duplicate, was " + s.Status);
+            new Worker(P).Repair(s);
+            Check(One("Twin").Status == SongStatus.Ok && One("Twin").Genre == "Blub" && File.Exists(Path.Combine(P.Music, @"PJ\Full\a.mp3")), "audio copied, both songs complete");
+
+            New();
+            F(@"PJ\NoId\n easy.sus", Sus("NoId", "", 0, "a.mp3", true, "1")); F(@"PJ\NoId\n hard.sus", Sus("NoId", "", 2, "a.mp3", true, "2")); F(@"PJ\NoId\a.mp3", "x");
+            Check(One("NoId").Missing.Contains("m.id"), "missing song id is found");
+            new Worker(P).Repair(One("NoId"));
+            s = One("NoId");
+            Check(s.Status == SongStatus.Ok && s.Direct.Select(c => c.SongId).Distinct().Count() == 1 && s.Direct[0].SongId.StartsWith("umt-"), "all charts get the same new id");
+        }
+
+
+        static void CompareGolden(string dir)
+        {
+            // Known differences: Margrete puts 4:X*5 into the attribute unsplit and loses a title behind a BOM.
+            Func<string, string, string> trim = (name, x) => string.Join("\n", x.Split('\n').Where(l => !(name == "head" && (l.StartsWith("@LEVEL") || l.StartsWith("@WEATTR"))) && !(name == "rel" && l.StartsWith("@TITLE"))));
+            foreach (string f in Directory.GetFiles(dir, "*.sus"))
+            {
+                string name = Path.GetFileNameWithoutExtension(f), mine;
+                string want = Canon(File.ReadAllText(Path.ChangeExtension(f, ".ugc")));
+                int diff = int.Parse(System.Text.RegularExpressions.Regex.Match(want, @"@DIFF\t(\d)").Groups[1].Value);
+                try { mine = Canon(SusConverter.Convert(ChartText.Decode(File.ReadAllBytes(f)), diff)); }
+                catch (SusConverter.Refused ex) { mine = "refused: " + ex.Reason; }
+                want = trim(name, want); mine = trim(name, mine);
+                if (name == "b1" || name == "b3")       // sampled Bezier curves may differ by a few ticks
+                {
+                    Func<string, List<string>> places = x => System.Text.RegularExpressions.Regex.Matches(x, @">(\w+)").Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).ToList();
+                    Func<string, List<int>> ticks = x => System.Text.RegularExpressions.Regex.Matches(x, @"#(\d+)>").Cast<System.Text.RegularExpressions.Match>().Select(m => int.Parse(m.Groups[1].Value)).ToList();
+                    Check(places(want).SequenceEqual(places(mine)) && ticks(want).Zip(ticks(mine), (x, y) => Math.Abs(x - y)).Max() <= 3, "curve " + name);
+                    continue;
+                }
+                var a = want.Split('\n'); var b = mine.Split('\n');
+                Check(want == mine, "golden " + name + "\n   margrete only: " + string.Join(" | ", a.Except(b).Take(6)) + "\n   mine only: " + string.Join(" | ", b.Except(a).Take(6)));
+            }
+        }
+
         static IEnumerable<Control> AllControls(Control c)
         {
             return c.Controls.Cast<Control>().SelectMany(x => new[] { x }.Concat(AllControls(x)));
         }
 
-        static void Shot(string file, string lang, string game)
+        static void DemoSus(string dir, string title, string id, string name, int diff, string level)
+        {
+            F(dir + "\\" + title + " " + name + ".sus", Sus(title, id, diff, "song.mp3", true, name).Replace("#PLAYLEVEL 9", "#PLAYLEVEL " + level));
+        }
+
+        static void DemoSet(string dir, string title, string id, int master, params string[] levels)
+        {
+            for (int i = 0; i < 5; i++) DemoSus(dir, title, id, Names[i], i == 4 ? master : i, levels[i]);
+            F(dir + "\\song.mp3", "x");
+        }
+
+        static void DemoUgc(string dir, string title, int diff, string level)
+        {
+            F(dir + "\\" + title + " " + diff + ".ugc", "@TITLE\t" + title + "\n@ARTIST\tデモ\n@DIFF\t" + diff + "\n@LEVEL\t" + level + "\n@SONGID\t" + title + "\n@BGM\tsong.mp3\n@JACKET\tj.png\n");
+            F(dir + "\\song.mp3", "x");
+        }
+
+        /// <summary>A made-up library that shows every status, both formats, duplicates and songs that were moved out.</summary>
+        static void Demo()
+        {
+            DemoSet(@"Pop\Blue Horizon", "Blue Horizon", "1", 4, "6", "11", "16", "23", "28");              // Map
+            F(@"Pop\Blue Horizon\song (solo).mp3", "x"); F(@"Pop\Blue Horizon\song (duet).mp3", "x");
+            DemoUgc(@"Pop\City Lights", "City Lights", 2, "9"); DemoUgc(@"Pop\City Lights", "City Lights", 3, "12+"); DemoUgc(@"Pop\City Lights", "City Lights", 5, "14");      // Ok
+            DemoUgc(@"Pop\Paper Moon", "Paper Moon", 3, "11"); F(@"Pop\Paper Moon\nocover", "");               // Incomplete
+            DemoSet(@"Vocal\桜の約束", "桜の約束", "2", 5, "5", "10", "15", "21", "26");                        // Ok, duplicate
+            DemoSet(@"Favorites\桜の約束", "桜の約束", "2", 5, "5", "10", "15", "21", "26");
+            DemoSet(@"Vocal\星屑ドライブ", "星屑ドライブ", "3", 4, "7", "13", "18", "25", "30");                 // MapRepair: Easy and the audio are in a subfolder
+            Directory.CreateDirectory(Path.Combine(P.Music, @"Vocal\星屑ドライブ\files"));
+            foreach (string f in new[] { "星屑ドライブ easy.sus", "song.mp3" }) File.Move(Path.Combine(P.Music, @"Vocal\星屑ドライブ", f), Path.Combine(P.Music, @"Vocal\星屑ドライブ\files", f));
+            DemoSus(@"Electro\Neon Parade", "Neon Parade", "4", "expert", 3, "24"); DemoSus(@"Electro\Neon Parade", "Neon Parade", "4", "hard", 2, "17");      // Repair
+            F(@"Electro\Neon Parade\audio\song.mp3", "x");
+            DemoSus(@"Electro\Silent Sea", "Silent Sea", "5", "master", 5, "27");                                // Broken
+            F(@"Electro\Last Wave\m.sus", Sus("Last Wave", "6", 4, "song.mp3", false)); F(@"Electro\Last Wave\song.mp3", "x");      // Check
+            DemoSus(@"Electro\Mixed Signals", "Mixed Signals", "Mixed Signals", "hard", 2, "16"); DemoUgc(@"Electro\Mixed Signals", "Mixed Signals", 3, "13");      // both formats
+            DemoUgc(@"Electro\Second Chance", "Second Chance", 3, "12");                                         // Fixed
+            Covers();
+            foreach (string f in new[] { "Second Chance" })
+            {
+                Directory.CreateDirectory(Path.Combine(P.Broken, "Electro"));
+                Directory.Move(Path.Combine(P.Music, "Electro", f), Path.Combine(P.Broken, "Electro", f));
+            }
+        }
+
+        static void Statuses()
+        {
+            New();
+            Demo();
+            var seen = Scan().Select(s => s.Status).Distinct().ToList();
+            Check(Enum.GetValues(typeof(SongStatus)).Cast<SongStatus>().All(seen.Contains), "demo library shows every status, was " + string.Join(" ", seen));
+        }
+
+        static void Shot(string file, string lang, string game, string song)
         {
             L.Use("en");
             if (game == null)
             {
                 New();
-                SekaiSong(@"Project Sekai\エイリアンエイリアン", "エイリアンエイリアン", "246", 0, 1, 2, 3, 4);
-                SekaiSong(@"Project Sekai\ロキ", "ロキ", "4", 0, 1, 2, 3, 5);
-                SekaiSong(@"Vocaloid\ロキ (2)", "ロキ", "4", 0, 1, 2, 3, 5);
-                F(@"Project Sekai\Tell Your World\Tell Your World master.sus", Sus("Tell Your World", "1", 4, "a.mp3", true, "m"));
-                F(@"Project Sekai\Tell Your World\charts\Tell Your World easy.sus", Sus("Tell Your World", "1", 0, "a.mp3", true, "e"));
-                F(@"Project Sekai\Tell Your World\charts\a.mp3", "x");
-                F(@"Project Sekai\No Audio\No Audio master.sus", Sus("No Audio", "8", 4, "vs_0008.mp3"));
-                F(@"Chuni\Maybe\m.sus", Sus("Maybe", "m", 4, "a.mp3", false)); F(@"Chuni\Maybe\a.mp3", "x");
+                Demo();
                 game = root;
             }
             Application.EnableVisualStyles();
@@ -250,15 +498,29 @@ namespace UmiguriTools
             form.Show();
             for (int i = 0; i < (searching ? 8 : 40); i++) { Application.DoEvents(); Thread.Sleep(50); }
             // Switch with songs loaded, the way a user does it.
-            if (!searching) AllControls(form).OfType<ComboBox>().Single(c => c.Items.Contains("Français")).SelectedIndex = Array.IndexOf(L.Codes, lang);
+            if (!searching) AllControls(form).OfType<ComboBox>().Single(c => c.Items.Contains("Français (French)")).SelectedIndex = Array.IndexOf(L.Codes, lang);
             Application.DoEvents();
             var view = AllControls(form).OfType<ListView>().Single();
             Console.WriteLine("Focus on list: " + (form.ContainsFocus ? view.Focused.ToString() : "window not active"));
-            if (view.Items.Count > 2) { view.Items[2].Selected = true; Application.DoEvents(); }
+            ListViewItem pick = view.Items.Cast<ListViewItem>().FirstOrDefault(x => x.Text == song) ?? view.Items.Cast<ListViewItem>().FirstOrDefault();
+            if (song != "Blue Horizon")      // room for the repair plan
+            {
+                form.Height += 130;
+                AllControls(form).OfType<SplitContainer>().Single().SplitterDistance = 300;
+            }
+            if (pick != null) pick.Selected = true;
+            Wait(15);     // Windows fades controls in
             using (var bmp = new Bitmap(form.Width, form.Height))
             {
-                form.DrawToBitmap(bmp, new Rectangle(0, 0, form.Width, form.Height));
-                bmp.Save(file);
+                using (Graphics g = Graphics.FromImage(bmp))
+                {
+                    IntPtr dc = g.GetHdc();
+                    PrintWindow(form.Handle, dc, 2);     // 2: as the desktop draws it, with the real title bar
+                    g.ReleaseHdc(dc);
+                }
+                // The frame around a window is invisible and would show up as a black border.
+                int side = (form.Width - form.ClientSize.Width) / 2;
+                using (Bitmap cut = bmp.Clone(new Rectangle(side, 0, form.ClientSize.Width, form.Height - side), bmp.PixelFormat)) cut.Save(file);
             }
             form.Close();
         }
@@ -267,8 +529,17 @@ namespace UmiguriTools
         static int Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
-            if (args.Length > 0) { Shot(args[0], args.Length > 1 ? args[1] : "en", args.Length > 2 ? args[2] : null); return 0; }
-            foreach (Action t in new Action[] { Mapping, Repairing, Broken, Duplicates, Finder, Languages })
+            if (args.Length == 2 && args[0] == "golden") { CompareGolden(args[1]); Console.WriteLine(passed + " same, " + failed + " different"); return failed; }
+            if (args.Length == 2 && args[0] == "demo")        // demo library for the pictures in the READMEs
+            {
+                if (Directory.Exists(args[1])) throw new IOException(args[1] + " already exists");
+                root = args[1]; P = new GamePaths(root);
+                Directory.CreateDirectory(P.Music); File.WriteAllText(Path.Combine(root, "UMIGURI.exe"), "");
+                Demo();
+                return 0;
+            }
+            if (args.Length > 0) { Shot(args[0], args.Length > 1 ? args[1] : "en", args.Length > 2 ? args[2] : null, args.Length > 3 ? args[3] : "Blue Horizon"); return 0; }
+            foreach (Action t in new Action[] { Mapping, Repairing, Broken, Duplicates, Finder, Languages, Golden, Converting, MissingContent, AudioSwitch, AudioSwitchInWindow, Statuses })
                 try { t(); } catch (Exception ex) { failed++; Console.WriteLine("ERROR " + t.Method.Name + ": " + ex); }
             Console.WriteLine(passed + " passed, " + failed + " failed");
             return failed;

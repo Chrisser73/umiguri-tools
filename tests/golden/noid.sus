@@ -1,0 +1,14 @@
+#TITLE "noid"
+#ARTIST "A"
+#DESIGNER "Me"
+#DIFFICULTY 7
+#PLAYLEVEL 
+#SONGID "id"
+#WAVE "a.mp3"
+#WAVEOFFSET -0.25
+#JACKET "j.png"
+#REQUEST "ticks_per_beat 480"
+#BPM01: 150.5
+#00008: 01
+#00002: 4
+#00010:14
