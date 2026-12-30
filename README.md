@@ -38,7 +38,9 @@
 - 🔄 **Convert SUS to UGC:** converts many songs at once, with the correct difficulties.
 - 🎤 **Switch audio:** picks another audio file for all charts of a song, for example another vocal version.
 - 📦 **Move out broken songs:** parks songs without audio outside the music folder until they are complete.
-- 👯 **Find duplicates:** marks songs you have twice. It never deletes them.
+- 👻 **Show moved out:** lists the parked songs in grey. **Back to music** returns them to their old place and checks them again.
+- 🗑️ **Delete:** takes the checked songs out of the library, after a clear Yes or No.
+- 👯 **Find duplicates:** marks songs you have twice. It never deletes them on its own.
 - ↩️ **Undo:** takes back the last run. The originals are kept in a backup.
 - 🌐 **Six languages:** English, 日本語, Deutsch, 한국어, 简体中文, Français.
 
@@ -69,6 +71,7 @@ Real WORLD'S END charts are left alone. Unclear cases are marked **Needs a look*
 - **Conversion** follows the output of Margrete 1.9.3. A song is converted completely or not at all: if a note could get lost, its SUS files stay.
 - **Switching audio** keeps the offset. The notes only match if both versions have the same timing.
 - **Backups** are in `data\_umiguri-tools-backup`, songs that were moved out are in `data\_broken-songs`.
+- **Deleted songs** stay in the backup folder until you delete that folder yourself. They take up disk space until then.
 - **Songs** belong in `data\music\Genre\Song`. Repair moves folders that are somewhere else.
 
 ## Build

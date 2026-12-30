@@ -308,29 +308,37 @@ namespace UmiguriTools
         }
 
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool PrintWindow(IntPtr w, IntPtr dc, int flags);
-        delegate bool WindowProc(IntPtr w, IntPtr l);
-        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool EnumThreadWindows(uint thread, WindowProc p, IntPtr l);
-        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
-        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr w, int id);
-        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool PostMessage(IntPtr w, int m, IntPtr a, IntPtr b);
 
-        /// <summary>Clicks a button in the real window and confirms the question.</summary>
-        static void ClickAndConfirm(Button b)
+        /// <summary>Clicks a button in the real window and answers the question. Returns the text of the question.</summary>
+        static string ClickAndAnswer(Button b, string answer)
         {
-            bool confirmed = false;
+            string asked = null;
             using (var t = new System.Windows.Forms.Timer { Interval = 100 })
             {
-                t.Tick += (s, e) => EnumThreadWindows(GetCurrentThreadId(), (w, l) =>
+                t.Tick += (s, e) =>
                 {
-                    IntPtr ok = Control.FromHandle(w) == null ? GetDlgItem(w, 1) : IntPtr.Zero;
-                    if (ok != IntPtr.Zero && !confirmed) { confirmed = true; PostMessage(w, 0x111, (IntPtr)1, ok); }
-                    return true;
-                }, IntPtr.Zero);
+                    Form d = Application.OpenForms.Cast<Form>().FirstOrDefault(f => !(f is MainForm));
+                    if (d == null || asked != null) return;
+                    asked = AllControls(d).OfType<Label>().Single().Text;
+                    AllControls(d).OfType<Button>().Single(x => x.Text == answer).PerformClick();
+                };
                 t.Start();
                 b.PerformClick();
             }
-            Check(confirmed, "the question was asked for " + b.Text);
+            Check(asked != null, "the question was asked for " + b.Text);
             Wait(40);
+            return asked ?? "";
+        }
+
+        static MainForm Open()
+        {
+            // DoEvents would drop the context after each call, and the window code after an await would run on another thread.
+            WindowsFormsSynchronizationContext.AutoInstall = false;
+            SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+            var form = new MainForm(root) { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000) };
+            form.Show();
+            Wait(30);
+            return form;
         }
 
         static void Wait(int n) { for (int i = 0; i < n; i++) { Application.DoEvents(); Thread.Sleep(50); } }
@@ -343,13 +351,8 @@ namespace UmiguriTools
             SekaiSong(@"PJ\Other", "Other", "2", 0, 1, 2, 3, 5);
             Covers();
             var before = Snapshot();
-            // DoEvents would drop the context after each call, and the window code after an await would run on another thread.
-            WindowsFormsSynchronizationContext.AutoInstall = false;
-            SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
-            using (var form = new MainForm(root) { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000) })
+            using (MainForm form = Open())
             {
-                form.Show();
-                Wait(30);
                 var view = AllControls(form).OfType<ListView>().Single();
                 var button = AllControls(form).OfType<Button>().Single(b => b.Text == "Switch audio");
                 Func<ComboBox> box = () => button.Parent.Controls.OfType<ComboBox>().Single();
@@ -360,13 +363,59 @@ namespace UmiguriTools
                 Check((string)box().SelectedItem == "a.mp3" && box().Enabled && !button.Enabled, "current audio is preselected");
                 box().SelectedItem = "b.mp3";
                 Check(button.Enabled && SameAs(before), "choosing alone changes nothing");
-                ClickAndConfirm(button);
+                ClickAndAnswer(button, "Yes");
                 Check(One("Vocal").CurrentAudio == "b.mp3" && One("Other").CurrentAudio == "a.mp3", "only the selected song is switched");
                 Check(view.SelectedItems.Count == 1 && view.SelectedItems[0].Text == "Vocal" && (string)box().SelectedItem == "b.mp3" && !button.Enabled, "song stays selected and shows the new audio");
-                ClickAndConfirm(AllControls(form).OfType<Button>().Single(b => b.Text == "Undo"));
+                ClickAndAnswer(AllControls(form).OfType<Button>().Single(b => b.Text == "Undo"), "Yes");
                 Check(SameAs(before) && (string)box().SelectedItem == "a.mp3", "undo in the window works");
                 form.Close();
             }
+        }
+
+        static void DeleteAndMovedOut()
+        {
+            New();
+            L.Use("de");
+            SekaiSong(@"PJ\Keep", "Keep", "1", 0, 1, 2, 3, 5); SekaiSong(@"PJ\Gone", "Gone", "2", 0, 1, 2, 3, 5);
+            F(@"PJ\NoAudio\n master.sus", Sus("NoAudio", "3", 5, "a.mp3")); F(@"Loose\n master.sus", Sus("Loose", "4", 5, "a.mp3"));
+            Covers();
+            foreach (string n in new[] { "NoAudio", "Loose" }) new Worker(P).MoveToBroken(One(n));
+            Check(Scan().Count(s => s.InBroken) == 2, "two songs are moved out");
+            var before = Snapshot();
+            using (MainForm form = Open())
+            {
+                var view = AllControls(form).OfType<ListView>().Single();
+                var box = AllControls(form).OfType<CheckBox>().Single();
+                Func<string, Button> button = t => AllControls(form).OfType<Button>().Single(b => b.Text.StartsWith(t));
+                Func<string, ListViewItem> row = t => view.Items.Cast<ListViewItem>().SingleOrDefault(i => i.Text == t);
+                Check(box.Text == "Ausgelagerte anzeigen (2)" && !box.Checked && view.Items.Count == 2, "moved out songs are hidden at first, but counted");
+                Check(!button("Löschen").Enabled && !button("Zurück").Enabled, "nothing checked, nothing to delete");
+
+                row("Gone").Checked = true;
+                string asked = ClickAndAnswer(button("Löschen (1)"), "Nein");
+                Check(asked.Contains("Gone") && !asked.Contains("Keep"), "the question names the songs");
+                Check(SameAs(before), "answering no deletes nothing");
+                AllControls(form).OfType<TextBox>().Single(t => !t.Multiline).Text = "Keep";
+                Check(!button("Löschen").Enabled, "a song hidden by the search cannot be deleted");
+                AllControls(form).OfType<TextBox>().Single(t => !t.Multiline).Text = "";
+                ClickAndAnswer(button("Löschen (1)"), "Ja");
+                Check(row("Gone") == null && row("Keep") != null && !Directory.Exists(Path.Combine(P.Music, @"PJ\Gone")), "the checked song is deleted, the other one stays");
+                ClickAndAnswer(button("Rückgängig"), "Ja");
+                Check(row("Gone") != null && SameAs(before), "a deleted song can be brought back");
+
+                box.Checked = true;
+                Check(view.Items.Count == 4 && row("NoAudio").SubItems[0].ForeColor != row("Keep").SubItems[0].ForeColor && !row("NoAudio").Checked, "moved out songs are shown in grey");
+                row("NoAudio").Checked = row("Loose").Checked = true;
+                Check(button("Zurück").Text.EndsWith("(2)"), "songs that are still broken can go back as well");
+                box.Checked = false;
+                Check(!button("Zurück").Enabled, "hidden songs are never touched");
+                box.Checked = true;
+                ClickAndAnswer(button("Zurück"), "Ja");
+                Check(Directory.Exists(Path.Combine(P.Music, @"PJ\NoAudio")) && Directory.Exists(Path.Combine(P.Music, "Loose")), "they return to where they came from");
+                Check(box.Text.EndsWith("(0)") && row("NoAudio").SubItems[3].Text == "Kaputt" && row("NoAudio").SubItems[4].Text == "Audio", "they are checked again and show what is missing");
+                form.Close();
+            }
+            L.Use("en");
         }
 
         static void MissingContent()
@@ -466,12 +515,13 @@ namespace UmiguriTools
             DemoSus(@"Electro\Silent Sea", "Silent Sea", "5", "master", 5, "27");                                // Broken
             F(@"Electro\Last Wave\m.sus", Sus("Last Wave", "6", 4, "song.mp3", false)); F(@"Electro\Last Wave\song.mp3", "x");      // Check
             DemoSus(@"Electro\Mixed Signals", "Mixed Signals", "Mixed Signals", "hard", 2, "16"); DemoUgc(@"Electro\Mixed Signals", "Mixed Signals", 3, "13");      // both formats
+            DemoSus(@"Vocal\Lost Tape", "Lost Tape", "7", "expert", 3, "22");                                    // Broken and moved out
             DemoUgc(@"Electro\Second Chance", "Second Chance", 3, "12");                                         // Fixed
             Covers();
-            foreach (string f in new[] { "Second Chance" })
+            foreach (string f in new[] { @"Electro\Second Chance", @"Vocal\Lost Tape" })
             {
-                Directory.CreateDirectory(Path.Combine(P.Broken, "Electro"));
-                Directory.Move(Path.Combine(P.Music, "Electro", f), Path.Combine(P.Broken, "Electro", f));
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(P.Broken, f)));
+                Directory.Move(Path.Combine(P.Music, f), Path.Combine(P.Broken, f));
             }
         }
 
@@ -493,6 +543,8 @@ namespace UmiguriTools
                 game = root;
             }
             Application.EnableVisualStyles();
+            WindowsFormsSynchronizationContext.AutoInstall = false;     // see Open
+            SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
             bool searching = game == "search";     // the real start-up, caught while it searches
             var form = new MainForm(searching ? null : game) { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000) };
             form.Show();
@@ -500,13 +552,15 @@ namespace UmiguriTools
             // Switch with songs loaded, the way a user does it.
             if (!searching) AllControls(form).OfType<ComboBox>().Single(c => c.Items.Contains("Français (French)")).SelectedIndex = Array.IndexOf(L.Codes, lang);
             Application.DoEvents();
+            AllControls(form).OfType<CheckBox>().Single().Checked = true;
+            if (!searching) { AllControls(form).OfType<Button>().Single(b => b.Text == L.T("rescan")).PerformClick(); Wait(20); }
             var view = AllControls(form).OfType<ListView>().Single();
             Console.WriteLine("Focus on list: " + (form.ContainsFocus ? view.Focused.ToString() : "window not active"));
             ListViewItem pick = view.Items.Cast<ListViewItem>().FirstOrDefault(x => x.Text == song) ?? view.Items.Cast<ListViewItem>().FirstOrDefault();
             if (song != "Blue Horizon")      // room for the repair plan
             {
                 form.Height += 130;
-                AllControls(form).OfType<SplitContainer>().Single().SplitterDistance = 300;
+                AllControls(form).OfType<SplitContainer>().Single().SplitterDistance = 380;
             }
             if (pick != null) pick.Selected = true;
             Wait(15);     // Windows fades controls in
@@ -539,7 +593,7 @@ namespace UmiguriTools
                 return 0;
             }
             if (args.Length > 0) { Shot(args[0], args.Length > 1 ? args[1] : "en", args.Length > 2 ? args[2] : null, args.Length > 3 ? args[3] : "Blue Horizon"); return 0; }
-            foreach (Action t in new Action[] { Mapping, Repairing, Broken, Duplicates, Finder, Languages, Golden, Converting, MissingContent, AudioSwitch, AudioSwitchInWindow, Statuses })
+            foreach (Action t in new Action[] { Mapping, Repairing, Broken, Duplicates, Finder, Languages, Golden, Converting, MissingContent, AudioSwitch, AudioSwitchInWindow, DeleteAndMovedOut, Statuses })
                 try { t(); } catch (Exception ex) { failed++; Console.WriteLine("ERROR " + t.Method.Name + ": " + ex); }
             Console.WriteLine(passed + " passed, " + failed + " failed");
             return failed;

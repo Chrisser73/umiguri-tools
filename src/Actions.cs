@@ -73,6 +73,12 @@ namespace UmiguriTools
             Directory.Move(from, to);
         }
 
+        /// <summary>Takes a whole song out of the library. It stays in the backup, so it can be undone.</summary>
+        public void RemoveDir(string from, string rel)
+        {
+            MoveDir(from, Scanner.FreeDir(Path.Combine(dir, "deleted", rel)));
+        }
+
         static string Hash(string file)
         {
             using (var sha = SHA1.Create())
@@ -233,8 +239,17 @@ namespace UmiguriTools
 
         public void MoveBack(Song s)
         {
-            string rel = s.Depth == 1 ? Path.Combine(Scanner.NoGenre, s.Name) : Scanner.Rel(s.Dir, s.Base);
-            Try(s, () => Move(s, paths.Music, rel));
+            Try(s, () => Move(s, paths.Music, Scanner.Rel(s.Dir, s.Base)));
+        }
+
+        public void Delete(Song s)
+        {
+            Try(s, () =>
+            {
+                if (!s.Movable) throw new IOException(L.T("e.others"));
+                journal.RemoveDir(s.Dir, Scanner.Rel(s.Dir, s.Base));
+                Report.Moved++;
+            });
         }
 
         void Move(Song s, string newBase, string rel)

@@ -12,8 +12,8 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Umiguri Tools")]
 [assembly: AssemblyProduct("Umiguri Tools")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyInformationalVersion("1.0.0")]     // shown in the title bar
+[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyInformationalVersion("1.0.1")]     // shown in the title bar
 [assembly: AssemblyCopyright("© 2026 Chrisser73, MIT")]
 
 namespace UmiguriTools
@@ -33,7 +33,8 @@ namespace UmiguriTools
         readonly Label summary = new Label { AutoSize = true, Margin = new Padding(12, 7, 0, 0) };
         readonly ListView list = new SongList();
         readonly TextBox details = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, BackColor = Color.White };
-        readonly Button map = Btn(), repair = Btn(), both = Btn(), convert = Btn(), toBroken = Btn(), back = Btn(), undo = Btn(), open = Btn(), setAudio = Btn();
+        readonly Button map = Btn(), repair = Btn(), both = Btn(), convert = Btn(), toBroken = Btn(), back = Btn(), undo = Btn(), open = Btn(), setAudio = Btn(), delete = Btn();
+        readonly CheckBox showMoved = new CheckBox { AutoSize = true, Margin = new Padding(12, 6, 0, 0) };
         readonly ComboBox audio = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 340, Margin = new Padding(0, 4, 8, 0) };
         readonly Label audioLabel = new Label { AutoSize = true, Margin = new Padding(0, 7, 8, 0) };
         readonly Label status = new Label { Dock = DockStyle.Fill, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };
@@ -55,6 +56,14 @@ namespace UmiguriTools
 
         public MainForm() : this(null) { }
 
+        /// <summary>The window must not be larger than a small screen.</summary>
+        protected override void OnLoad(EventArgs e)
+        {
+            Rectangle area = Screen.FromControl(this).WorkingArea;
+            Size = new Size(Math.Min(Width, area.Width), Math.Min(Height, area.Height));
+            base.OnLoad(e);
+        }
+
         /// <param name="fixedGame">Opens this game without searching and without touching the saved settings.</param>
         public MainForm(string fixedGame)
         {
@@ -64,12 +73,13 @@ namespace UmiguriTools
             Font = new Font("Segoe UI", 9f);
             AutoScaleDimensions = new SizeF(96, 96);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(1290, 760);
+            ClientSize = new Size(1440, 830);
             MinimumSize = new Size(900, 560);
             StartPosition = FormStartPosition.CenterScreen;
             BackColor = Color.FromArgb(244, 245, 249);
             ForeColor = Ink;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
+            if (remember) showMoved.Checked = Settings.Get("moved") == "1";
             Build();
             Localize();
 
@@ -111,13 +121,13 @@ namespace UmiguriTools
             top.Controls.AddRange(new Control[] { gameLabel, game, browse, search, rescan, language });
 
             var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(0, 0, 0, 8) };
-            bar.Controls.AddRange(new Control[] { filterLabel, filter, findLabel, find, all, none, summary });
+            bar.Controls.AddRange(new Control[] { filterLabel, filter, findLabel, find, all, none, showMoved, summary });
             filter.Margin = find.Margin = new Padding(0, 4, 8, 0);
 
             list.Dock = DockStyle.Fill;
             foreach (string c in Columns) list.Columns.Add("", int.Parse(c.Split('|')[1]));
 
-            var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, Size = new Size(1000, 540), SplitterDistance = 310, SplitterWidth = 8, Margin = new Padding(0, 0, 0, 10) };
+            var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, Size = new Size(1000, 540), SplitterDistance = 350, SplitterWidth = 8, Margin = new Padding(0, 0, 0, 10) };
             split.Panel1.Controls.Add(list);
             var frame = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(10, 8, 4, 8) };
             var sound = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 0, 0, 6) };
@@ -128,8 +138,8 @@ namespace UmiguriTools
 
             var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(0, 0, 0, 6) };
             both.BackColor = Accent; both.ForeColor = Color.White; both.FlatAppearance.BorderColor = Accent;
-            convert.Margin = toBroken.Margin = undo.Margin = new Padding(10, 0, 6, 0);
-            actions.Controls.AddRange(new Control[] { both, map, repair, convert, toBroken, back, undo, open });
+            convert.Margin = toBroken.Margin = delete.Margin = undo.Margin = new Padding(10, 0, 6, 0);
+            actions.Controls.AddRange(new Control[] { both, map, repair, convert, toBroken, back, delete, undo, open });
 
             content.Controls.Add(top); content.Controls.Add(bar); content.Controls.Add(split); content.Controls.Add(actions); content.Controls.Add(status);
             Controls.Add(content);
@@ -147,6 +157,7 @@ namespace UmiguriTools
             browse.Click += (s, e) => Browse();
             search.Click += async (s, e) => { if (!busy) { await SearchDrives(); await SelectFirstGame(); } };
             filter.SelectedIndexChanged += (s, e) => { if (!filling) Fill(); };
+            showMoved.CheckedChanged += (s, e) => { if (remember) Settings.Set("moved", showMoved.Checked ? "1" : "0"); Fill(); };
             find.TextChanged += (s, e) => Fill();
             all.Click += (s, e) => MarkVisible(true);
             none.Click += (s, e) => MarkVisible(false);
@@ -173,6 +184,11 @@ namespace UmiguriTools
             };
             toBroken.Click += (s, e) => Run("out", ToBroken(), (w, x) => w.MoveToBroken(x));
             back.Click += (s, e) => Run("back", Returnable(), (w, x) => w.MoveBack(x));
+            delete.Click += (s, e) =>
+            {
+                var x = Deletable();
+                Run("delete", x, (w, y) => w.Delete(y), string.Join("\n", x.Take(12).Select(y => "  " + y.Genre + " \\ " + y.Name)) + (x.Count > 12 ? "\n  " + L.T("more", x.Count - 12) : ""));
+            };
             undo.Click += (s, e) => Undo();
             open.Click += (s, e) => OpenFolder();
         }
@@ -234,7 +250,7 @@ namespace UmiguriTools
             filling = true;
             game.SelectedIndex = 0;
             filling = false;
-            await ScanAsync(new Msg("say.scanned"));
+            await ScanAsync(null);
         }
 
         void Browse()
@@ -263,8 +279,9 @@ namespace UmiguriTools
 
         // ---- scanning --------------------------------------------------------------------------
 
-        async void Scan() { await ScanAsync(new Msg("say.scanned")); }
+        async void Scan() { await ScanAsync(null); }
 
+        /// <param name="message">Shown afterwards. null: the number of songs.</param>
         async Task ScanAsync(Msg message)
         {
             GamePaths p = Paths;
@@ -276,10 +293,11 @@ namespace UmiguriTools
                 songs = r.Songs;
                 scanErrors = r.Errors;
                 marked.Clear();
-                foreach (Song s in songs.Where(s => s.CanMap || s.CanRepair || s.AudioMissing || s.Status == SongStatus.Fixed)) marked.Add(s);
+                foreach (Song s in songs.Where(s => s.InBroken ? s.Status == SongStatus.Fixed : s.CanMap || s.CanRepair || s.AudioMissing)) marked.Add(s);
                 if (remember) Settings.Set("game", p.Root);
             }
             catch (Exception ex) { message = new Msg("say.failed", ex.Message); }
+            if (message == null) message = new Msg("say.scanned", songs.Count(Active));
             SetBusy(false, null);
             Fill();
             if (scanErrors.Count > 0) Say("say.unreadable", message, scanErrors.Count);
@@ -298,8 +316,14 @@ namespace UmiguriTools
             UpdateButtons();
         }
 
+        /// <summary>Songs that were moved out only count while they are shown. Nothing hidden is ever changed.</summary>
+        bool Active(Song s) { return !s.InBroken || showMoved.Checked || filter.SelectedIndex == 6; }
+
+        IEnumerable<Song> Picked { get { return marked.Where(Active); } }
+
         bool Matches(Song s)
         {
+            if (!Active(s)) return false;
             switch (filter.SelectedIndex)
             {
                 case 1: if (!s.CanMap) return false; break;
@@ -362,6 +386,8 @@ namespace UmiguriTools
                 i.SubItems[3].BackColor = StatusColor(s.Status);
                 if (s.Missing.Count > 0) i.SubItems[4].BackColor = StatusColor(s.Missing.Contains("m.audio") ? SongStatus.Broken : SongStatus.Incomplete);
                 if (s.Duplicates.Count > 0) i.SubItems[11].BackColor = Color.FromArgb(226, 220, 250);
+                if (s.InBroken)
+                    foreach (ListViewItem.ListViewSubItem sub in i.SubItems) { sub.ForeColor = Color.FromArgb(140, 145, 158); sub.BackColor = Pale(sub.BackColor); }
                 return i;
             });
             if (sortColumn >= 0)
@@ -379,11 +405,15 @@ namespace UmiguriTools
             if (again != null) { again.Selected = again.Focused = true; again.EnsureVisible(); }
             filling = false;
 
-            Func<Func<Song, bool>, int> n = f => songs.Count(f);
-            summary.Text = L.T("summary", songs.Count, n(s => s.CanMap), n(s => s.CanRepair), n(s => s.AudioMissing), n(s => s.Duplicates.Count > 0));
+            Func<Func<Song, bool>, int> n = f => songs.Where(Active).Count(f);
+            showMoved.Text = L.T("showmoved", songs.Count(s => s.InBroken));
+            summary.Text = L.T("summary", n(s => true), n(s => s.CanMap), n(s => s.CanRepair), n(s => s.AudioMissing), n(s => s.Duplicates.Count > 0));
             ShowDetails();
             UpdateButtons();
         }
+
+        /// <summary>Greyed out, but the status can still be told by its colour.</summary>
+        static Color Pale(Color c) { return Color.FromArgb((c.R + 2 * 236) / 3, (c.G + 2 * 237) / 3, (c.B + 2 * 241) / 3); }
 
         static Color StatusColor(SongStatus s)
         {
@@ -456,11 +486,13 @@ namespace UmiguriTools
 
         // ---- actions ---------------------------------------------------------------------------
 
-        List<Song> Mappable() { return marked.Where(s => s.CanMap || s.CanMapUncertain).ToList(); }
-        List<Song> Repairable() { return marked.Where(s => s.CanRepair).ToList(); }
-        List<Song> Convertible() { return marked.Where(s => s.CanConvert).ToList(); }
-        List<Song> ToBroken() { return marked.Where(s => s.AudioMissing && !s.InBroken && s.Movable).ToList(); }
-        List<Song> Returnable() { return marked.Where(s => s.InBroken && !s.AudioMissing && !s.CanRepair && s.Movable).ToList(); }
+        List<Song> Mappable() { return Picked.Where(s => s.CanMap || s.CanMapUncertain).ToList(); }
+        List<Song> Repairable() { return Picked.Where(s => s.CanRepair).ToList(); }
+        List<Song> Convertible() { return Picked.Where(s => s.CanConvert).ToList(); }
+        List<Song> ToBroken() { return Picked.Where(s => s.AudioMissing && !s.InBroken && s.Movable).ToList(); }
+        List<Song> Returnable() { return Picked.Where(s => s.InBroken && s.Movable).ToList(); }
+        // Only what the list shows right now. A search must not hide songs that are about to be deleted.
+        List<Song> Deletable() { return Picked.Where(s => Matches(s) && s.Movable).OrderBy(s => s.Dir).ToList(); }
 
         void UpdateButtons()
         {
@@ -472,6 +504,7 @@ namespace UmiguriTools
             Set(convert, "convert", Convertible().Count);
             Set(toBroken, "out", ToBroken().Count);
             Set(back, "back", Returnable().Count);
+            Set(delete, "delete", Deletable().Count);
             undo.Enabled = !busy && Paths != null && Journal.FindLast(Paths) != null;
             open.Enabled = !busy;
             UpdateAudioButton();
@@ -491,7 +524,7 @@ namespace UmiguriTools
             int unsure = action == "map" || action == "both" ? targets.Count(s => s.CanMapUncertain) : 0;
             if (unsure > 0) explain += "\n\n" + L.T("confirm.unsure", unsure);
             var name = new Msg("act." + action);
-            if (MessageBox.Show(this, L.T("confirm", name, targets.Count, explain), Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+            if (!Ask(L.T("confirm", name, targets.Count, explain), action == "delete")) return;
 
             writing = true;
             SetBusy(true, name.ToString());
@@ -512,7 +545,7 @@ namespace UmiguriTools
             GamePaths p = Paths;
             string last = p == null ? null : Journal.FindLast(p);
             if (busy || last == null) return;
-            if (MessageBox.Show(this, L.T("confirm.undo", Path.GetFileName(last)), Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+            if (!Ask(L.T("confirm.undo", Path.GetFileName(last)), false)) return;
             writing = true;
             SetBusy(true, L.T("load.undo"));
             List<string> errors;
@@ -522,6 +555,29 @@ namespace UmiguriTools
             SetBusy(false, null);
             ShowErrors(errors);
             await ScanAsync(new Msg("say.undone", errors.Count));
+        }
+
+        /// <summary>A Windows message box would label its buttons in the language of Windows, not of this tool.</summary>
+        bool Ask(string question, bool careful)
+        {
+            using (var d = new Form { Text = Text, Font = Font, FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, ShowInTaskbar = false, StartPosition = FormStartPosition.CenterParent, BackColor = Color.White, ForeColor = Ink, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink })
+            {
+                Button yes = Btn(), no = Btn();
+                yes.Text = L.T("ask.yes"); yes.DialogResult = DialogResult.Yes;
+                no.Text = L.T("ask.no"); no.DialogResult = DialogResult.No;
+                yes.MinimumSize = no.MinimumSize = new Size(Font.Height * 6, 0);
+                yes.BackColor = careful ? Color.FromArgb(196, 43, 60) : Accent; yes.ForeColor = Color.White; yes.FlatAppearance.BorderColor = yes.BackColor;
+                var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, Margin = new Padding(0, 16, 0, 0) };
+                buttons.Controls.Add(no); buttons.Controls.Add(yes);
+                var box = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 1, Padding = new Padding(18) };
+                box.Controls.Add(new Label { Text = question, AutoSize = true, UseMnemonic = false, MaximumSize = new Size(Font.Height * 32, 0) });
+                box.Controls.Add(buttons);
+                d.Controls.Add(box);
+                d.AcceptButton = careful ? no : yes;      // Enter must not delete by accident
+                d.CancelButton = no;
+                d.ActiveControl = careful ? no : yes;
+                return d.ShowDialog(this) == DialogResult.Yes;
+            }
         }
 
         void ShowErrors(List<string> errors)

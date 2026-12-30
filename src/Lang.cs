@@ -94,12 +94,7 @@ namespace UmiguriTools
                 "먼저 복구한 다음 난이도를 바꿉니다.", "先修复，再改写难度。", "Répare d'abord, puis réécrit les difficultés.");
             A("why.out", "Moves songs without audio to data\\_broken-songs.", "音源のない曲を data\\_broken-songs に移動します。", "Verschiebt Songs ohne Audio nach data\\_broken-songs.",
                 "음원이 없는 곡을 data\\_broken-songs로 옮깁니다.", "将缺少音频的歌曲移动到 data\\_broken-songs。", "Déplace les morceaux sans audio vers data\\_broken-songs.");
-            A("why.back", "Moves songs that have audio again from data\\_broken-songs back to data\\music.",
-                "音源が揃った曲を data\\_broken-songs から data\\music に戻します。",
-                "Verschiebt Songs, die wieder Audio haben, aus data\\_broken-songs zurück nach data\\music.",
-                "음원이 다시 갖춰진 곡을 data\\_broken-songs에서 data\\music으로 되돌립니다.",
-                "将已补全音频的歌曲从 data\\_broken-songs 移回 data\\music。",
-                "Remet dans data\\music les morceaux de data\\_broken-songs qui ont de nouveau leur audio.");
+            A("why.back", "Moves these songs from data\\_broken-songs back to where they were in data\\music. They are checked again afterwards, so anything still missing shows up in the list.", "これらの曲を data\\_broken-songs から data\\music の元の場所に戻します。その後もう一度チェックされ、まだ不足しているものはリストに表示されます。", "Verschiebt diese Songs aus data\\_broken-songs zurück an ihren alten Platz in data\\music. Danach werden sie neu geprüft, noch Fehlendes steht dann in der Liste.", "이 곡들을 data\\_broken-songs에서 data\\music의 원래 위치로 되돌립니다. 이후 다시 검사하며, 아직 누락된 내용은 목록에 표시됩니다.", "将这些歌曲从 data\\_broken-songs 移回 data\\music 中的原位置。之后会重新检查，仍缺少的内容会显示在列表中。", "Remet ces morceaux de data\\_broken-songs à leur place d'origine dans data\\music. Ils sont ensuite vérifiés à nouveau : ce qui manque encore apparaît dans la liste.");
             A("confirm", "{0}\nSongs: {1}\n\n{2}\n\n“Undo” can take all of this back. Continue?",
                 "{0}\n曲数: {1}\n\n{2}\n\nすべて「元に戻す」で取り消せます。続けますか？",
                 "{0}\nSongs: {1}\n\n{2}\n\nAlles lässt sich mit „Rückgängig“ zurücknehmen. Fortfahren?",
@@ -111,14 +106,14 @@ namespace UmiguriTools
             A("confirm.undo", "Undo the last run from {0}?", "{0} の最後の処理を元に戻しますか？", "Letzten Lauf vom {0} zurücknehmen?", "{0}의 마지막 작업을 취소할까요?", "撤销 {0} 的上次操作？", "Annuler la dernière opération du {0} ?");
 
             // loader and status line
-            A("load.games", "Searching for games…", "ゲームを検索中…", "Suche nach Spielen…", "게임 검색 중…", "正在搜索游戏…", "Recherche de jeux…");
-            A("load.songs", "Scanning songs…", "曲をスキャン中…", "Scanne Songs…", "곡 스캔 중…", "正在扫描歌曲…", "Analyse des morceaux…");
+            A("load.games", "Searching for UMIGURI…", "UMIGURI を検索中…", "Suche UMIGURI…", "UMIGURI 검색 중…", "正在搜索 UMIGURI…", "Recherche d'UMIGURI…");
+            A("load.songs", "Searching for songs…", "曲を検索中…", "Suche Songs…", "곡 검색 중…", "正在搜索歌曲…", "Recherche des morceaux…");
             A("load.undo", "Undoing…", "元に戻しています…", "Nehme zurück…", "되돌리는 중…", "正在撤销…", "Annulation en cours…");
-            A("load.found", "Games found: {0}", "見つかったゲーム: {0}", "Gefundene Spiele: {0}", "찾은 게임: {0}", "已找到游戏：{0}", "Jeux trouvés : {0}");
-            A("say.search", "Search finished. Games in the list: {0}", "検索が完了しました。リスト内のゲーム: {0}", "Suche fertig. Spiele in der Liste: {0}", "검색 완료. 목록의 게임: {0}", "搜索完成。列表中的游戏：{0}", "Recherche terminée. Jeux dans la liste : {0}");
+            A("load.found", "UMIGURI folders found: {0}", "見つかった UMIGURI フォルダー: {0}", "Gefundene UMIGURI-Ordner: {0}", "찾은 UMIGURI 폴더: {0}", "已找到 UMIGURI 文件夹：{0}", "Dossiers UMIGURI trouvés : {0}");
+            A("say.search", "Search finished. UMIGURI folders found: {0}", "検索が完了しました。見つかった UMIGURI フォルダー: {0}", "Suche fertig. Gefundene UMIGURI-Ordner: {0}", "검색 완료. 찾은 UMIGURI 폴더: {0}", "搜索完成。已找到 UMIGURI 文件夹：{0}", "Recherche terminée. Dossiers UMIGURI trouvés : {0}");
             A("say.nogame", "UMIGURI was not found. Please use “Choose folder…”.", "UMIGURI が見つかりません。「フォルダーを選択…」で指定してください。", "UMIGURI nicht gefunden. Bitte über „Ordner wählen…“ angeben.",
                 "UMIGURI를 찾을 수 없습니다. ‘폴더 선택…’으로 지정하세요.", "未找到 UMIGURI。请使用“选择文件夹…”指定。", "UMIGURI est introuvable. Utilisez « Choisir un dossier… ».");
-            A("say.scanned", "Scan finished.", "スキャンが完了しました。", "Scan fertig.", "스캔 완료.", "扫描完成。", "Analyse terminée.");
+            A("say.scanned", "Scan finished. Songs found: {0}", "スキャンが完了しました。見つかった曲: {0}", "Scan fertig. Gefundene Songs: {0}", "스캔 완료. 찾은 곡: {0}", "扫描完成。已找到歌曲：{0}", "Analyse terminée. Morceaux trouvés : {0}");
             A("say.failed", "Scan failed: {0}", "スキャンに失敗しました: {0}", "Fehler beim Scan: {0}", "스캔 실패: {0}", "扫描失败：{0}", "Échec de l'analyse : {0}");
             A("say.unreadable", "{0}  Unreadable files or folders: {1}, see below.", "{0}  読み取れないファイル・フォルダー: {1} (下を参照)", "{0}  Nicht lesbare Dateien oder Ordner: {1}, siehe unten.",
                 "{0}  읽을 수 없는 파일 또는 폴더: {1}, 아래 참고.", "{0}  无法读取的文件或文件夹：{1}，见下方。", "{0}  Fichiers ou dossiers illisibles : {1}, voir ci-dessous.");
@@ -192,6 +187,14 @@ namespace UmiguriTools
             // audio switch
             A("act.audio", "Switch audio", "音源を切り替え", "Audio umschalten", "음원 전환", "切换音频", "Changer l'audio");
             A("why.audio", "All charts in the folder of this song will play “{0}”. No audio file is changed or deleted. The offset stays the same, so the notes only match if both versions have the same timing.", "この曲のフォルダーにあるすべての譜面が「{0}」を再生するようになります。音源ファイルは変更も削除もされません。オフセットはそのままなので、両方の音源のタイミングが同じ場合にのみノーツが合います。", "Alle Charts im Ordner dieses Songs spielen danach „{0}“. Es wird keine Audiodatei geändert oder gelöscht. Der Versatz bleibt gleich, die Noten passen also nur, wenn beide Versionen das gleiche Timing haben.", "이 곡 폴더의 모든 채보가 '{0}'을(를) 재생하게 됩니다. 음원 파일은 변경되거나 삭제되지 않습니다. 오프셋은 그대로이므로 두 버전의 타이밍이 같을 때만 노트가 맞습니다.", "该歌曲文件夹中的所有谱面都将播放“{0}”。不会更改或删除任何音频文件。偏移保持不变，因此只有两个版本的时间轴相同时音符才会对齐。", "Tous les charts du dossier de ce morceau joueront « {0} ». Aucun fichier audio n'est modifié ni supprimé. Le décalage reste le même : les notes ne correspondent que si les deux versions ont le même timing.");
+
+            // deleting, moved out songs, questions
+            A("act.delete", "Delete", "削除", "Löschen", "삭제", "删除", "Supprimer");
+            A("why.delete", "Takes these songs with all their files out of the library:\n{0}\n\nThe files stay in data\\_umiguri-tools-backup until you delete that folder yourself.", "これらの曲をすべてのファイルごとライブラリーから取り除きます:\n{0}\n\nファイルは、自分でそのフォルダーを削除するまで data\\_umiguri-tools-backup に残ります。", "Entfernt diese Songs mit allen Dateien aus der Bibliothek:\n{0}\n\nDie Dateien bleiben in data\\_umiguri-tools-backup, bis du diesen Ordner selbst löschst.", "이 곡들을 모든 파일과 함께 라이브러리에서 제거합니다:\n{0}\n\n파일은 직접 그 폴더를 삭제할 때까지 data\\_umiguri-tools-backup에 남아 있습니다.", "将这些歌曲及其所有文件从曲库中移除：\n{0}\n\n在您自行删除该文件夹之前，文件会保留在 data\\_umiguri-tools-backup。", "Retire ces morceaux et tous leurs fichiers de la bibliothèque :\n{0}\n\nLes fichiers restent dans data\\_umiguri-tools-backup tant que vous ne supprimez pas ce dossier.");
+            A("more", "… and {0} more", "… 他 {0} 曲", "… und {0} weitere", "… 외 {0}곡", "… 以及另外 {0} 首", "… et {0} de plus");
+            A("showmoved", "Show moved out ({0})", "隔離済みを表示 ({0})", "Ausgelagerte anzeigen ({0})", "격리된 곡 표시 ({0})", "显示已移出 ({0})", "Afficher mis à l'écart ({0})");
+            A("ask.yes", "Yes", "はい", "Ja", "예", "是", "Oui");
+            A("ask.no", "No", "いいえ", "Nein", "아니요", "否", "Non");
 
             // conversion refused
             A("c.syntax", "cannot read this line: {0}", "読み取れない行: {0}", "Zeile nicht lesbar: {0}", "읽을 수 없는 줄: {0}", "无法读取此行：{0}", "ligne illisible : {0}");
